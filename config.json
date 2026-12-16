@@ -12,15 +12,15 @@
     "c_a_j_per_k": 25.0,
     "g_ha_w_per_k": 1.8,
     "g_a0_w_per_k": 1.0,
-    "kappa_h_w_per_pwm": 0.3,
-    "kappa_f_w_per_k_pwm": 0.01,
+    "kappa_h_w_per_pwm": 0.1647,
+    "kappa_f_w_per_k_pwm": 0.0,
     "t_amb_c": 25.0,
     "t_a_nom_c": 50.0,
     "u_f_nom_pwm": 0.0,
     "theta_s": 2.0
   },
   "fopdt": {
-    "k_c_per_pwm": 0.3,
+    "k_c_per_pwm": 0.1647,
     "tau_s": 33.0,
     "theta_s": 3.3,
     "horizon_s": 18.0
@@ -36,13 +36,13 @@
     "mismatch_ambient_drift_c": 1.5,
     "sensor_noise_std_c": 0.06,
     "sensor_quantization_c": 0.25,
-    "sensor_conversion_s": 0.2,
+    "sensor_conversion_s": 0.25,
     "default_door_open_w": -10.0,
     "default_heat_spike_w": 40.0,
     "seed": 42
   },
   "observer": {
-    "poles_rad_s": [-0.85, -1.2, -1.6],
+    "poles_rad_s": [-0.58, -0.82, -1.1],
     "pole_speed_min": 0.5,
     "pole_speed_max": 2.0
   },
@@ -56,9 +56,9 @@
     "fan_pwm_min": 0,
     "fan_pwm_max": 255,
     "pid": {
-      "kp": 16.667,
-      "ki": 0.6313,
-      "kd": 27.5,
+      "kp": 30.358,
+      "ki": 1.1499,
+      "kd": 50.091,
       "d_filter_tau_s": 0.5,
       "anti_windup_kb": 0.0379
     },
@@ -75,9 +75,10 @@
       "bumpless_max_step_pwm": 15.0
     },
     "fan": {
+      "enabled": false,
       "on_margin_c": 2.0,
       "off_margin_c": 0.5,
-      "auto_pwm": 160
+      "auto_pwm": 0
     }
   },
   "faults": {
@@ -92,9 +93,9 @@
     "freeze_window_samples": 5,
     "freeze_std_eps_c": 0.01,
     "freeze_model_delta_c": 0.35,
-    "heat_leak_d_threshold_w": -5.6,
+    "heat_leak_d_threshold_w": -2.7,
     "heat_leak_debounce_samples": 2,
-    "heat_leak_ema_alpha": 0.55,
+    "heat_leak_ema_alpha": 0.8,
     "heat_leak_max_residual_c": 2.5,
     "overheat_d_threshold_w": 14.0,
     "overheat_setpoint_margin_c": 2.8,
@@ -113,14 +114,14 @@
     "mcu_watchdog_timeout_ms": 1000,
     "reconnect_interval_s": 1.0,
     "safe_heater_pwm": 0,
-    "safe_fan_pwm": 255
+    "safe_fan_pwm": 0
   },
   "sys_id": {
-    "step_pwm": 153,
+    "step_pwm": 180,
     "heat_duration_s": 120.0,
     "cool_duration_s": 60.0,
-    "cool_fan_pwm": 200,
-    "validation_pwm": 102,
+    "cool_fan_pwm": 0,
+    "validation_pwm": 120,
     "validation_duration_s": 90.0,
     "parameter_split_ch_fraction": 0.2,
     "hardware_calibrated": false,

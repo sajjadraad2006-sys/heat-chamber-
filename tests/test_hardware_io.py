@@ -296,3 +296,36 @@ def test_graceful_unplugged_startup_then_auto_connect() -> None:
         loop.stop()
         io.close()
         server.stop()
+
+
+def test_fanless_fake_mcu_single_field_and_unplug_cutoff() -> None:
+    """Verify FakeMCUServer ignores fan when fan.enabled=False, accepts <lamps_pwm>\\n, and cuts off on unplug."""
+    cfg = load_config("config.json")
+    assert cfg["controller"]["fan"]["enabled"] is False
+    server = FakeMCUServer(cfg, host="127.0.0.1", port=0)
+    server.start()
+    sock = socket.create_connection(("127.0.0.1", server.port), timeout=2.0)
+    try:
+        sock.sendall(b"180\n")
+        deadline = time.perf_counter() + 1.0
+        while time.perf_counter() < deadline:
+            if server.get_last_command().heater_pwm == 180:
+                break
+            time.sleep(0.02)
+        cmd = server.get_last_command()
+        assert cmd.heater_pwm == 180
+        assert cmd.fan_pwm == 0
+
+        # Thermocouple open/unplug forces safe (0, 0) on fanless hardware
+        server.inject_fault("UNPLUG_SENSOR")
+        deadline = time.perf_counter() + 1.0
+        while time.perf_counter() < deadline:
+            if server.get_last_command().heater_pwm == 0:
+                break
+            time.sleep(0.02)
+        safe_cmd = server.get_last_command()
+        assert safe_cmd.heater_pwm == 0
+        assert safe_cmd.fan_pwm == 0
+    finally:
+        sock.close()
+        server.stop()

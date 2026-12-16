@@ -280,13 +280,14 @@ def test_fault_isolation_virtual_freeze_leak_overheat(base_config: dict[str, Any
     # 3. Overheat hard cutoff at T >= t_max_c
     engine.reset()
     t_max = float(base_config["faults"]["t_max_c"])
+    fan_enabled = bool(base_config["controller"]["fan"].get("enabled", True))
     cmd, rec = engine.step(
         SensorPacket(temp_c=t_max + 0.5, is_fresh=1, rx_timestamp_s=0.1),
         setpoint_c=55.0,
     )
     assert rec.fault_status == "OVERHEAT"
     assert cmd.heater_pwm == 0
-    assert cmd.fan_pwm == 255
+    assert cmd.fan_pwm == (255 if fan_enabled else 0)
 
     # 4. Heat leak isolation under door-open disturbance
     engine.reset()
@@ -302,7 +303,7 @@ def test_fault_isolation_virtual_freeze_leak_overheat(base_config: dict[str, Any
         pkt = plant.step(cmd)
     assert saw_leak
 
-    # 5. Virtual mode 30 s watchdog -> safe shutdown (0, 255)
+    # 5. Virtual mode 30 s watchdog -> safe shutdown
     engine.reset()
     max_dur = float(base_config["faults"]["virtual_mode_max_duration_s"])
     n_ticks = int(round(max_dur / float(base_config["timing"]["ts_s"]))) + 5
@@ -313,7 +314,7 @@ def test_fault_isolation_virtual_freeze_leak_overheat(base_config: dict[str, Any
         )
     assert rec.virtual_mode_active is True
     assert cmd.heater_pwm == 0
-    assert cmd.fan_pwm == 255
+    assert cmd.fan_pwm == int(base_config["serial"]["safe_fan_pwm"])
 
 
 def test_fan_hysteresis_and_overshoot_predicted_badge(base_config: dict[str, Any]) -> None:
@@ -326,26 +327,42 @@ def test_fan_hysteresis_and_overshoot_predicted_badge(base_config: dict[str, Any
         cmd, rec = engine.step(pkt, setpoint_c=55.0)
         if rec.fault_status == "OVERSHOOT PREDICTED":
             saw_overshoot_badge = True
+        assert cmd.fan_pwm == 0
         pkt = plant.step(cmd)
     assert saw_overshoot_badge
 
-    # Fan hysteresis: turns on >= setpoint + on_margin_c, stays on until <= setpoint + off_margin_c
-    engine.reset(initial_temp_c=55.0)
-    sp = 55.0
-    on_t = sp + float(base_config["controller"]["fan"]["on_margin_c"])
-    off_t = sp + float(base_config["controller"]["fan"]["off_margin_c"])
-    auto_pwm = int(base_config["controller"]["fan"]["auto_pwm"])
+    # Lamp-only heat reduction: when temperature exceeds setpoint, lamps cut to 0 PWM (no fan)
+    engine.reset(initial_temp_c=58.0)
+    cmd_hot, _ = engine.step(
+        SensorPacket(temp_c=58.0, is_fresh=1, rx_timestamp_s=0.1),
+        setpoint_c=50.0,
+    )
+    assert cmd_hot.heater_pwm == 0
+    assert cmd_hot.fan_pwm == 0
 
-    cmd_below, _ = engine.step(SensorPacket(temp_c=sp + 1.0, is_fresh=1, rx_timestamp_s=0.1), setpoint_c=sp)
+    # When fan is explicitly enabled in config, hysteresis still operates properly
+    import copy
+
+    fan_cfg = copy.deepcopy(base_config)
+    fan_cfg["controller"]["fan"]["enabled"] = True
+    fan_cfg["controller"]["fan"]["auto_pwm"] = 160
+    fan_cfg["plant"]["kappa_f_w_per_k_pwm"] = 0.01
+    fan_engine = DigitalTwinEngine(fan_cfg)
+    fan_engine.reset(initial_temp_c=55.0)
+    sp = 55.0
+    on_t = sp + float(fan_cfg["controller"]["fan"]["on_margin_c"])
+    off_t = sp + float(fan_cfg["controller"]["fan"]["off_margin_c"])
+
+    cmd_below, _ = fan_engine.step(SensorPacket(temp_c=sp + 1.0, is_fresh=1, rx_timestamp_s=0.1), setpoint_c=sp)
     assert cmd_below.fan_pwm == 0
-    cmd_mid, _ = engine.step(SensorPacket(temp_c=sp + 1.6, is_fresh=1, rx_timestamp_s=0.2), setpoint_c=sp)
+    cmd_mid, _ = fan_engine.step(SensorPacket(temp_c=sp + 1.6, is_fresh=1, rx_timestamp_s=0.2), setpoint_c=sp)
     assert cmd_mid.fan_pwm == 0
-    cmd_on, _ = engine.step(SensorPacket(temp_c=on_t + 0.1, is_fresh=1, rx_timestamp_s=0.3), setpoint_c=sp)
-    assert cmd_on.fan_pwm == auto_pwm
-    engine.step(SensorPacket(temp_c=sp + 1.5, is_fresh=1, rx_timestamp_s=0.4), setpoint_c=sp)
-    cmd_hyst, _ = engine.step(SensorPacket(temp_c=sp + 1.0, is_fresh=1, rx_timestamp_s=0.5), setpoint_c=sp)
-    assert cmd_hyst.fan_pwm == auto_pwm
-    cmd_off, _ = engine.step(SensorPacket(temp_c=off_t - 0.1, is_fresh=1, rx_timestamp_s=0.6), setpoint_c=sp)
+    cmd_on, _ = fan_engine.step(SensorPacket(temp_c=on_t + 0.1, is_fresh=1, rx_timestamp_s=0.3), setpoint_c=sp)
+    assert cmd_on.fan_pwm == 160
+    fan_engine.step(SensorPacket(temp_c=sp + 1.5, is_fresh=1, rx_timestamp_s=0.4), setpoint_c=sp)
+    cmd_hyst, _ = fan_engine.step(SensorPacket(temp_c=sp + 1.0, is_fresh=1, rx_timestamp_s=0.5), setpoint_c=sp)
+    assert cmd_hyst.fan_pwm == 160
+    cmd_off, _ = fan_engine.step(SensorPacket(temp_c=off_t - 0.1, is_fresh=1, rx_timestamp_s=0.6), setpoint_c=sp)
     assert cmd_off.fan_pwm == 0
 
 
@@ -403,3 +420,31 @@ def test_sys_id_fitting_and_csv_pipeline(base_config: dict[str, Any], tmp_path: 
     assert result["validation_metrics"]["nrmse"] < 0.05
     assert result["validation_metrics"]["r2"] > 0.98
     assert "System Identification" in result["derivation_markdown"]
+
+
+def test_lamp_only_downward_setpoint_heat_reduction(base_config: dict[str, Any]) -> None:
+    """Verify all 3 controllers reduce heat cleanly by dimming/turning off lamps with fan_pwm=0."""
+    for mode in ("PLAIN_PID", "PREDICTIVE_PID", "STATE_FEEDBACK"):
+        engine = DigitalTwinEngine(base_config)
+        engine.set_controller_mode(mode)  # type: ignore[arg-type]
+        plant = _StandalonePlantSim(base_config)
+        pkt = SensorPacket(temp_c=plant.t_a, is_fresh=1, rx_timestamp_s=0.0)
+
+        # Warm up toward 60 C
+        for _ in range(900):
+            cmd, _ = engine.step(pkt, setpoint_c=60.0)
+            assert cmd.fan_pwm == 0
+            pkt = plant.step(cmd)
+        assert abs(plant.t_a - 60.0) < 0.5
+
+        # Step setpoint down to 45 C -> lamps must drop to 0 and chamber cools passively to 45 C
+        min_lamp_after_drop = 255
+        for k in range(1200):
+            cmd, _ = engine.step(pkt, setpoint_c=45.0)
+            assert cmd.fan_pwm == 0
+            if k < 50:
+                min_lamp_after_drop = min(min_lamp_after_drop, cmd.heater_pwm)
+            pkt = plant.step(cmd)
+
+        assert min_lamp_after_drop == 0
+        assert abs(plant.t_a - 45.0) < 0.35

@@ -199,6 +199,14 @@ def _format_diagnostics_panels(diag: dict[str, Any]) -> tuple[str, str, str]:
     fopdt = diag.get("fopdt", {})
     pid = diag.get("pid", {})
     ts_s = float(diag.get("ts_s", 0.1))
+    fan_enabled = bool(diag.get("fan_enabled", True))
+
+    fan_line = (
+        f"kappa_f = {float(phys.get('kappa_f_w_per_k_pwm', 0.0)):.4f} W/(K*PWM) | "
+        f"b_f (lin) = {float(phys.get('b_f_c_per_s_pwm', 0.0)):.6f} C/(s*PWM)\n"
+        if fan_enabled
+        else "Fan: Disabled (Lamp-Only Passive Cooling)\n"
+    )
 
     fopdt_text = (
         f"G(s) = ({float(fopdt.get('k_c_per_pwm', 0.0)):.4f} * exp(-{float(fopdt.get('theta_s', 0.0)):.2f}s))"
@@ -210,9 +218,8 @@ def _format_diagnostics_panels(diag: dict[str, Any]) -> tuple[str, str, str]:
         f"G_ha = {float(phys.get('g_ha_w_per_k', 0.0)):.3f} W/K | "
         f"G_a0 = {float(phys.get('g_a0_w_per_k', 0.0)):.3f} W/K\n"
         f"kappa_h = {float(phys.get('kappa_h_w_per_pwm', 0.0)):.4f} W/PWM | "
-        f"kappa_f = {float(phys.get('kappa_f_w_per_k_pwm', 0.0)):.4f} W/(K*PWM)\n"
-        f"b_f (lin) = {float(phys.get('b_f_c_per_s_pwm', 0.0)):.6f} C/(s*PWM) | "
         f"T_amb = {float(phys.get('t_amb_c', 25.0)):.2f} C\n"
+        f"{fan_line}"
         f"PID: Kp={float(pid.get('kp', 0.0)):.4f}, Ki={float(pid.get('ki', 0.0)):.4f}, "
         f"Kd={float(pid.get('kd', 0.0)):.4f}"
     )
@@ -298,6 +305,8 @@ def create_app(
     sp_max: float = float(ctrl_cfg["setpoint_max_c"])
     sp_default: float = float(ctrl_cfg["default_setpoint_c"])
     default_mode: str = str(ctrl_cfg["default_mode"])
+    fan_enabled: bool = bool(ctrl_cfg["fan"].get("enabled", True))
+    kappa_h_w_per_pwm: float = float(cfg["plant"]["kappa_h_w_per_pwm"])
 
     pole_min: float = float(obs_cfg["pole_speed_min"])
     pole_max: float = float(obs_cfg["pole_speed_max"])
@@ -330,8 +339,14 @@ def create_app(
                                     className="mb-0 fw-bold",
                                 ),
                                 html.Small(
-                                    f"Mode: {'REAL HARDWARE' if use_real_hw else 'MOCK PLANT'} | "
-                                    f"Ts = {timing_cfg['ts_s']} s | UI = {ui_refresh_ms} ms",
+                                    (
+                                        f"Mode: {'REAL HARDWARE' if use_real_hw else 'MOCK PLANT'} | "
+                                        f"Ts = {timing_cfg['ts_s']} s | UI = {ui_refresh_ms} ms"
+                                        if fan_enabled
+                                        else f"Mode: {'REAL HARDWARE' if use_real_hw else 'MOCK PLANT'} | "
+                                        f"Lamps: 2x21W (42W) on D9 | Sensor: MAX6675 (D6/D5/D4) | "
+                                        f"Cooling: Passive (No Fan) | Ts = {timing_cfg['ts_s']} s"
+                                    ),
                                     className="text-muted",
                                 ),
                             ]
@@ -360,8 +375,14 @@ def create_app(
                 [
                     _telemetry_card("Soft Sensor T_h_hat (°C)", "kpi-th-hat"),
                     _telemetry_card("Disturbance d_hat (W)", "kpi-d-hat"),
-                    _telemetry_card("Heater PWM (%)", "kpi-heater-pwm"),
-                    _telemetry_card("Fan PWM (%)", "kpi-fan-pwm"),
+                    _telemetry_card(
+                        "Heater PWM (%)" if fan_enabled else "Lamps PWM (%) [D9]",
+                        "kpi-heater-pwm",
+                    ),
+                    _telemetry_card(
+                        "Fan PWM (%)" if fan_enabled else "Lamps Power / Cooling",
+                        "kpi-fan-pwm",
+                    ),
                     _telemetry_card("Latency / p99 Jitter (ms)", "kpi-timing"),
                     _telemetry_card("Packet Sync Health (%)", "kpi-sync-health"),
                     _telemetry_card("Active Controller", "kpi-active-ctrl", default_mode),
@@ -808,6 +829,12 @@ def create_app(
         d_text = f"{latest.d_hat_w:+.2f} W"
         heater_pct = (latest.heater_pwm / _PWM_FULL_SCALE) * _PERCENT_SCALE
         fan_pct = (latest.fan_pwm / _PWM_FULL_SCALE) * _PERCENT_SCALE
+        lamp_power_w = kappa_h_w_per_pwm * float(latest.heater_pwm)
+        fan_or_power_text = (
+            f"{fan_pct:.1f} % ({latest.fan_pwm})"
+            if fan_enabled
+            else f"{lamp_power_w:.1f} W · Passive"
+        )
         timing_text = f"{latest.loop_latency_ms:.2f} / {latest.p99_jitter_ms:.2f}"
         sync_text = f"{latest.sync_health_pct:.1f} %"
 
@@ -819,7 +846,7 @@ def create_app(
             th_text,
             d_text,
             f"{heater_pct:.1f} % ({latest.heater_pwm})",
-            f"{fan_pct:.1f} % ({latest.fan_pwm})",
+            fan_or_power_text,
             timing_text,
             sync_text,
             latest.controller_mode,

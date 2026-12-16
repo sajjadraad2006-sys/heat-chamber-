@@ -286,6 +286,7 @@ def test_dash_app_smoke_and_callbacks(tmp_path: Path) -> None:
         assert (session_dirs[0] / "session_telemetry.csv").exists()
         assert (session_dirs[0] / "fig1_temperature_prediction.png").exists()
         assert (session_dirs[0] / "model_summary.md").exists()
+        assert "Passive" in ref_res["response"]["kpi-fan-pwm"]["children"]
     finally:
         loop.stop()
         plant.close()

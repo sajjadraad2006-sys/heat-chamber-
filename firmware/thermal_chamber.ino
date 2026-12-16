@@ -1,55 +1,43 @@
 /*
  * Thermal Chamber Digital Twin — Real-Time Non-Blocking MCU Firmware
  * ============================================================================
- * Target MCUs:
- *   - Arduino Uno / Mega (AVR, 5V logic, analogWrite PWM)
- *   - ESP32 (Arduino-ESP32 Core 2.x and Core 3.x LEDC PWM)
+ * Target Hardware (matches wiring diagram):
+ *   - MCU: Arduino Uno (ATmega328P, USB-powered, 115200 baud serial)
+ *   - Lamps Actuator: 2x 12V / 21W parallel lamps (42 W total, ~3.5 A)
+ *       driven via 1x IRLZ44N logic-level N-MOSFET (Q1), low-side switch:
+ *       * D9 (OC1A PWM) -> R1 (220 Ohm) -> Q1 Gate, with R2 (10 kOhm) pull-down to GND
+ *       * F1 10 A main fuse + TF1 95 C series thermal cutoff fuse on +12V lamp rail
+ *       * NO cooling fan (passive natural cooling when lamps PWM is reduced/off)
+ *   - Temperature Sensor: Type-K Thermocouple + MAX6675 (bit-banged read-only SPI)
+ *       * +5V & Common GND from Arduino
+ *       * SCK -> D6, CS -> D5, SO -> D4  (per Diagram Wire Key)
+ *       * Note: Diagram graphic visually shifts pins near D10/D4/D3/D2, whereas the
+ *         Wire Key explicitly specifies D9 (Q1 PWM), D6 (SCK), D5 (CS), D4 (SO).
+ *         If you wired to D10/D4/D3/D2 instead, edit the 4 pin constants below.
  *
- * Pin Map:
- *   +------------------------+--------------------+--------------------+
- *   | Signal                 | Arduino Uno / Mega | ESP32              |
- *   +------------------------+--------------------+--------------------+
- *   | DS18B20 1-Wire Data    | D2                 | GPIO 4             |
- *   | Heater MOSFET Gate PWM | D9  (OC1A)         | GPIO 16            |
- *   | Fan MOSFET Gate PWM    | D10 (OC1B)         | GPIO 17            |
- *   +------------------------+--------------------+--------------------+
- *
- * Hardware Wiring & Safety Notes:
- *   1. DS18B20 Temperature Sensor (10-bit resolution, 0.25 C, ~187.5 ms conv):
- *      - Connect VDD to 3.3V (ESP32) or 5V (Uno/Mega), GND to common GND.
- *      - Place a 4.7 kOhm pull-up resistor between DQ (Data) and VDD.
- *   2. Logic-Level N-Channel MOSFET Low-Side Drivers (Heater & Fan):
- *      - Use logic-level MOSFETs (e.g., IRLZ44N, IRLB8721) rated for 12V load.
- *      - Place a 100-220 Ohm series resistor on each MOSFET gate to limit
- *        inrush current from MCU GPIO pins.
- *      - Place a 10 kOhm pull-down resistor from each MOSFET gate to GND so
- *        both heater and fan remain OFF during MCU reset/bootloader floating.
- *      - Tie 12V power supply GND solidly to MCU GND (star ground).
- *   3. Flyback / Freewheeling Diode (Inductive Cooling Fan Protection):
- *      - Wire a fast Schottky/rectifier flyback diode (e.g., 1N5819 or 1N4007)
- *        in reverse-parallel across the 12V DC fan terminals (cathode to +12V,
- *        anode to MOSFET drain) to clamp inductive turn-off voltage spikes.
- *   4. Independent Physical Thermal Fuse (Mandatory Hardware Fail-Safe):
- *      - Wire a one-shot physical thermal cutoff fuse (e.g., 95 C - 105 C,
- *        rated >= 10 A) directly in SERIES with the 12V resistive heater load.
- *        This protects against welded MOSFETs, MCU lockups, or software faults.
+ * MAX6675 Conversion & Fault Timing:
+ *   - 12-bit resolution: 0.25 C/LSB (0 .. 1023.75 C)
+ *   - Max conversion time: 220 ms while CS is HIGH. Pulling CS LOW aborts an
+ *     active conversion, so we sample MAX6675 every 250 ms while still emitting
+ *     <temp_c>,<is_fresh>\n at the exact 100 ms control cadence.
+ *   - Bit D2 (0x0004) == 1 indicates open/disconnected Type-K thermocouple.
+ *   - Bit D1 (0x0002) == 1 or raw == 0xFFFF indicates missing/faulty MAX6675.
  *
  * Serial Wire Contract (115200 baud, 8N1, ASCII '\n'-terminated):
  *   - MCU -> PC (every 100 ms): <temp_c>,<is_fresh>\n
- *       Example: "36.45,1\n" (new conversion), "36.45,0\n" (held), "-999.0,0\n" (fault)
- *   - PC -> MCU (every 100 ms): <heater_pwm>,<fan_pwm>\n  (integers 0..255)
+ *       Example: "36.50,1\n" (new conversion), "36.50,0\n" (held), "-999.0,0\n" (fault)
+ *   - PC -> MCU (every 100 ms): <lamps_pwm>,<fan_pwm>\n  (or <lamps_pwm>\n)
+ *       Lamps PWM clamped to 0..255; fan field ignored (no fan hardware).
  * ============================================================================
  */
 
 #include <Arduino.h>
-#include <OneWire.h>
-#include <DallasTemperature.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 // ---------------------------------------------------------------------------
-// Platform Pin & PWM Configuration
+// Platform Pin & PWM Configuration (Wire Key: D9=Lamps, D6=SCK, D5=CS, D4=SO)
 // ---------------------------------------------------------------------------
 #ifdef ESP32
   #if __has_include(<esp_arduino_version.h>)
@@ -59,86 +47,73 @@
     #define ESP_ARDUINO_VERSION_MAJOR 2
   #endif
 
-  static const uint8_t DS18B20_PIN = 4;
-  static const uint8_t HEATER_PIN  = 16;
-  static const uint8_t FAN_PIN     = 17;
+  static const uint8_t LAMPS_PIN       = 16;
+  static const uint8_t MAX6675_SCK_PIN = 18;
+  static const uint8_t MAX6675_CS_PIN  = 5;
+  static const uint8_t MAX6675_SO_PIN  = 19;
 
-  static const uint32_t PWM_FREQ_HZ  = 1000;
-  static const uint8_t  PWM_RES_BITS = 8;
-  static const uint8_t  HEATER_LEDC_CH = 0;
-  static const uint8_t  FAN_LEDC_CH    = 1;
+  static const uint32_t PWM_FREQ_HZ    = 1000;
+  static const uint8_t  PWM_RES_BITS   = 8;
+  static const uint8_t  LAMPS_LEDC_CH  = 0;
 #else
-  static const uint8_t DS18B20_PIN = 2;
-  static const uint8_t HEATER_PIN  = 9;
-  static const uint8_t FAN_PIN     = 10;
+  static const uint8_t LAMPS_PIN       = 9;   // D9 (OC1A PWM) -> 220 Ohm -> Q1 Gate
+  static const uint8_t MAX6675_SCK_PIN = 6;   // D6 -> MAX6675 SCK
+  static const uint8_t MAX6675_CS_PIN  = 5;   // D5 -> MAX6675 CS
+  static const uint8_t MAX6675_SO_PIN  = 4;   // D4 -> MAX6675 SO
 #endif
 
 // ---------------------------------------------------------------------------
 // Protocol & Safety Constants (aligned with config.json)
 // ---------------------------------------------------------------------------
-static const unsigned long SERIAL_BAUD          = 115200UL;
-static const unsigned long CONTROL_PERIOD_MS    = 100UL;
-static const unsigned long DS18B20_CONV_MS      = 188UL;   // 10-bit max 187.5 ms
-static const unsigned long WATCHDOG_TIMEOUT_MS  = 1000UL;
-static const uint8_t       DS18B20_RES_BITS     = 10;
-static const float         T_MAX_C              = 85.0f;
-static const uint8_t       SAFE_HEATER_PWM      = 0;
-static const uint8_t       SAFE_FAN_PWM         = 255;
-static const size_t        RX_BUF_LEN           = 48;
+static const unsigned long SERIAL_BAUD         = 115200UL;
+static const unsigned long CONTROL_PERIOD_MS   = 100UL;
+static const unsigned long MAX6675_CONV_MS     = 250UL;   // MAX6675 max conversion is 220 ms
+static const unsigned long WATCHDOG_TIMEOUT_MS = 1000UL;
+static const float         T_MAX_C             = 85.0f;   // Software cutoff 10 C below 95 C fuse TF1
+static const uint8_t       SAFE_LAMPS_PWM      = 0;
+static const size_t        RX_BUF_LEN          = 48;
 
 // ---------------------------------------------------------------------------
 // Global State
 // ---------------------------------------------------------------------------
-OneWire oneWire(DS18B20_PIN);
-DallasTemperature sensors(&oneWire);
-
 static unsigned long lastTickMs       = 0;
-static unsigned long convStartMs      = 0;
+static unsigned long lastSampleMs     = 0;
 static unsigned long lastCmdMs        = 0;
 
-static bool  convInProgress           = false;
 static bool  sensorValid              = false;
 static bool  freshPending             = false;
 static float lastValidTempC           = 25.0f;
 
-static uint8_t cmdHeaterPwm           = 0;
-static uint8_t cmdFanPwm              = 0;
+static uint8_t cmdLampsPwm            = 0;
 
 static char   rxBuf[RX_BUF_LEN];
 static size_t rxLen                   = 0;
 
 // ---------------------------------------------------------------------------
-// Hardware PWM Abstraction
+// Hardware PWM Abstraction (Lamps MOSFET Q1 Only)
 // ---------------------------------------------------------------------------
-static void initPwmChannels() {
+static void initPwmChannel() {
 #ifdef ESP32
   #if ESP_ARDUINO_VERSION_MAJOR >= 3
-    ledcAttach(HEATER_PIN, PWM_FREQ_HZ, PWM_RES_BITS);
-    ledcAttach(FAN_PIN, PWM_FREQ_HZ, PWM_RES_BITS);
+    ledcAttach(LAMPS_PIN, PWM_FREQ_HZ, PWM_RES_BITS);
   #else
-    ledcSetup(HEATER_LEDC_CH, PWM_FREQ_HZ, PWM_RES_BITS);
-    ledcAttachPin(HEATER_PIN, HEATER_LEDC_CH);
-    ledcSetup(FAN_LEDC_CH, PWM_FREQ_HZ, PWM_RES_BITS);
-    ledcAttachPin(FAN_PIN, FAN_LEDC_CH);
+    ledcSetup(LAMPS_LEDC_CH, PWM_FREQ_HZ, PWM_RES_BITS);
+    ledcAttachPin(LAMPS_PIN, LAMPS_LEDC_CH);
   #endif
 #else
-  pinMode(HEATER_PIN, OUTPUT);
-  pinMode(FAN_PIN, OUTPUT);
+  pinMode(LAMPS_PIN, OUTPUT);
 #endif
 }
 
-static void writeActuators(uint8_t heaterPwm, uint8_t fanPwm) {
+static void writeLampsPwm(uint8_t lampsPwm) {
 #ifdef ESP32
   #if ESP_ARDUINO_VERSION_MAJOR >= 3
-    ledcWrite(HEATER_PIN, heaterPwm);
-    ledcWrite(FAN_PIN, fanPwm);
+    ledcWrite(LAMPS_PIN, lampsPwm);
   #else
-    ledcWrite(HEATER_LEDC_CH, heaterPwm);
-    ledcWrite(FAN_LEDC_CH, fanPwm);
+    ledcWrite(LAMPS_LEDC_CH, lampsPwm);
   #endif
 #else
-  analogWrite(HEATER_PIN, heaterPwm);
-  analogWrite(FAN_PIN, fanPwm);
+  analogWrite(LAMPS_PIN, lampsPwm);
 #endif
 }
 
@@ -149,34 +124,89 @@ static uint8_t clampPwm(long val) {
 }
 
 // ---------------------------------------------------------------------------
-// Non-Blocking Serial Line Parser: "<heater_pwm>,<fan_pwm>\n"
+// MAX6675 Type-K Thermocouple Bit-Banged SPI Driver (Zero External Libraries)
+// ---------------------------------------------------------------------------
+static void initMax6675() {
+  pinMode(MAX6675_CS_PIN, OUTPUT);
+  digitalWrite(MAX6675_CS_PIN, HIGH);
+  pinMode(MAX6675_SCK_PIN, OUTPUT);
+  digitalWrite(MAX6675_SCK_PIN, LOW);
+  // INPUT_PULLUP pulls SO high (0xFFFF) if the MAX6675 module is disconnected.
+  pinMode(MAX6675_SO_PIN, INPUT_PULLUP);
+}
+
+static bool readMax6675(float& outTempC) {
+  digitalWrite(MAX6675_CS_PIN, LOW);
+  delayMicroseconds(2);
+
+  uint16_t raw = 0;
+  for (int8_t i = 15; i >= 0; --i) {
+    digitalWrite(MAX6675_SCK_PIN, LOW);
+    delayMicroseconds(2);
+    if (digitalRead(MAX6675_SO_PIN)) {
+      raw |= (static_cast<uint16_t>(1U) << i);
+    }
+    digitalWrite(MAX6675_SCK_PIN, HIGH);
+    delayMicroseconds(2);
+  }
+
+  digitalWrite(MAX6675_SCK_PIN, LOW);
+  digitalWrite(MAX6675_CS_PIN, HIGH);  // Rising edge starts next 170-220 ms conversion
+
+  // D2 (0x0004): open thermocouple; D1 (0x0002): must be 0 per MAX6675 datasheet;
+  // 0xFFFF: module unplugged/unpowered.
+  if (raw == 0xFFFFU || (raw & 0x0004U) != 0U || (raw & 0x0002U) != 0U) {
+    return false;
+  }
+
+  uint16_t counts = (raw >> 3) & 0x0FFFU;
+  float tempC = static_cast<float>(counts) * 0.25f;
+  if (!isfinite(tempC)) {
+    return false;
+  }
+  outTempC = tempC;
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Non-Blocking Serial Line Parser: "<lamps_pwm>,<fan_pwm>\n" or "<lamps_pwm>\n"
 // ---------------------------------------------------------------------------
 static void processSerialLine(char* line) {
   char* comma = strchr(line, ',');
+  long hVal = 0;
+
   if (comma == nullptr) {
-    return;
-  }
-  *comma = '\0';
-  const char* hStr = line;
-  const char* fStr = comma + 1;
+    char* hEnd = nullptr;
+    hVal = strtol(line, &hEnd, 10);
+    if (hEnd == line) {
+      return;
+    }
+    while (*hEnd == ' ' || *hEnd == '\r') hEnd++;
+    if (*hEnd != '\0') {
+      return;
+    }
+  } else {
+    *comma = '\0';
+    const char* hStr = line;
+    const char* fStr = comma + 1;
 
-  char* hEnd = nullptr;
-  char* fEnd = nullptr;
-  long hVal = strtol(hStr, &hEnd, 10);
-  long fVal = strtol(fStr, &fEnd, 10);
+    char* hEnd = nullptr;
+    char* fEnd = nullptr;
+    hVal = strtol(hStr, &hEnd, 10);
+    (void)strtol(fStr, &fEnd, 10);
 
-  if (hEnd == hStr || fEnd == fStr) {
-    return;
-  }
-  while (*hEnd == ' ' || *hEnd == '\r') hEnd++;
-  while (*fEnd == ' ' || *fEnd == '\r') fEnd++;
-  if (*hEnd != '\0' || *fEnd != '\0') {
-    return;
+    if (hEnd == hStr || fEnd == fStr) {
+      return;
+    }
+    while (*hEnd == ' ' || *hEnd == '\r') hEnd++;
+    while (*fEnd == ' ' || *fEnd == '\r') fEnd++;
+    if (*hEnd != '\0' || *fEnd != '\0') {
+      return;
+    }
   }
 
-  cmdHeaterPwm = clampPwm(hVal);
-  cmdFanPwm    = clampPwm(fVal);
-  lastCmdMs    = millis();
+  cmdLampsPwm = clampPwm(hVal);
+  lastCmdMs   = millis();
 }
 
 static void pollSerialCommands() {
@@ -201,31 +231,20 @@ static void pollSerialCommands() {
 }
 
 // ---------------------------------------------------------------------------
-// Non-Blocking 10-Bit DS18B20 Conversion State Machine (~187.5 ms)
+// Non-Blocking MAX6675 Conversion Polling (>= 250 ms between CS reads)
 // ---------------------------------------------------------------------------
 static void pollTemperatureSensor(unsigned long nowMs) {
-  if (!convInProgress) {
-    sensors.requestTemperatures();
-    convStartMs    = nowMs;
-    convInProgress = true;
-    return;
-  }
-
-  if ((nowMs - convStartMs) >= DS18B20_CONV_MS) {
-    float tempC = sensors.getTempCByIndex(0);
-    if (tempC == DEVICE_DISCONNECTED_C || isnan(tempC) || isinf(tempC)) {
-      sensorValid  = false;
-      freshPending = false;
-    } else {
+  if ((nowMs - lastSampleMs) >= MAX6675_CONV_MS) {
+    lastSampleMs = nowMs;
+    float tempC = 0.0f;
+    if (readMax6675(tempC)) {
       lastValidTempC = tempC;
       sensorValid    = true;
       freshPending   = true;
+    } else {
+      sensorValid  = false;
+      freshPending = false;
     }
-
-    // Immediately trigger next asynchronous 10-bit conversion
-    sensors.requestTemperatures();
-    convStartMs    = nowMs;
-    convInProgress = true;
   }
 }
 
@@ -237,9 +256,9 @@ static void applySafeActuators(unsigned long nowMs) {
   bool overTemp        = sensorValid && (lastValidTempC >= T_MAX_C);
 
   if (watchdogExpired || overTemp || !sensorValid) {
-    writeActuators(SAFE_HEATER_PWM, SAFE_FAN_PWM);
+    writeLampsPwm(SAFE_LAMPS_PWM);
   } else {
-    writeActuators(cmdHeaterPwm, cmdFanPwm);
+    writeLampsPwm(cmdLampsPwm);
   }
 }
 
@@ -247,22 +266,25 @@ static void applySafeActuators(unsigned long nowMs) {
 // Arduino Setup & Main Loop
 // ---------------------------------------------------------------------------
 void setup() {
-  initPwmChannels();
-  writeActuators(SAFE_HEATER_PWM, 0);
+  initPwmChannel();
+  writeLampsPwm(SAFE_LAMPS_PWM);
 
+  initMax6675();
   Serial.begin(SERIAL_BAUD);
 
-  sensors.begin();
-  sensors.setResolution(DS18B20_RES_BITS);
-  sensors.setWaitForConversion(false);
+  // Allow one initial MAX6675 conversion (250 ms) with lamps OFF so first packet is ready
+  delay(MAX6675_CONV_MS);
+  float initTempC = 0.0f;
+  if (readMax6675(initTempC)) {
+    lastValidTempC = initTempC;
+    sensorValid    = true;
+    freshPending   = true;
+  }
 
   unsigned long nowMs = millis();
-  lastTickMs = nowMs;
-  lastCmdMs  = nowMs;
-
-  sensors.requestTemperatures();
-  convStartMs    = nowMs;
-  convInProgress = true;
+  lastTickMs   = nowMs;
+  lastSampleMs = nowMs;
+  lastCmdMs    = nowMs;
 }
 
 void loop() {

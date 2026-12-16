@@ -266,18 +266,24 @@ def _plot_control_effort(
     records: Sequence[TelemetryRecord],
     t_rel: list[float],
     output_path: Path,
+    *,
+    fan_enabled: bool = True,
 ) -> None:
-    """Generate Fig 4: Heater PWM (%) and Fan PWM (%) actuator commands."""
+    """Generate Fig 4: Lamps/Heater PWM (%) (and Fan PWM % when fan_enabled)."""
     fig = Figure(figsize=(_FIG_WIDTH_IN, _FIG_HEIGHT_IN), dpi=_EXPORT_DPI)
     ax = fig.add_subplot(1, 1, 1)
 
     heater_pct = [(r.heater_pwm / _PWM_FULL_SCALE) * _PERCENT_SCALE for r in records]
-    fan_pct = [(r.fan_pwm / _PWM_FULL_SCALE) * _PERCENT_SCALE for r in records]
+    heater_label = "Heater PWM (%)" if fan_enabled else "Lamps PWM (%)"
+    ax.step(t_rel, heater_pct, where="post", label=heater_label, color="#ef4444", linewidth=1.6)
 
-    ax.step(t_rel, heater_pct, where="post", label="Heater PWM (%)", color="#ef4444", linewidth=1.6)
-    ax.step(t_rel, fan_pct, where="post", label="Fan PWM (%)", color="#06b6d4", linewidth=1.6)
+    if fan_enabled:
+        fan_pct = [(r.fan_pwm / _PWM_FULL_SCALE) * _PERCENT_SCALE for r in records]
+        ax.step(t_rel, fan_pct, where="post", label="Fan PWM (%)", color="#06b6d4", linewidth=1.6)
+        ax.set_title("Actuator Control Effort (PWM Duty %)", fontsize=12, fontweight="bold")
+    else:
+        ax.set_title("Lamps Control Effort (PWM Duty % — Passive Cooling)", fontsize=12, fontweight="bold")
 
-    ax.set_title("Actuator Control Effort (PWM Duty %)", fontsize=12, fontweight="bold")
     ax.set_xlabel("Elapsed Time (s)")
     ax.set_ylabel("Duty Cycle (%)")
     ax.set_ylim(-2.0, 105.0)
@@ -299,12 +305,25 @@ def _write_model_summary_md(diagnostics: dict[str, Any], output_path: Path) -> N
     fopdt = diagnostics.get("fopdt", {})
     pid = diagnostics.get("pid", {})
     ts_s = float(diagnostics.get("ts_s", 0.1))
+    fan_enabled = bool(diagnostics.get("fan_enabled", True))
+
+    input_desc = (
+        "input $u = [u_{\\text{heater}},\\; u_{\\text{fan}}]^T$"
+        if fan_enabled
+        else "lamp-only input $u_{\\text{lamps}} \\in [0, 255]$ (no cooling fan; passive cooling)"
+    )
+    cooling_param = (
+        f"$\\kappa_f = {float(phys.get('kappa_f_w_per_k_pwm', 0.0)):.4f}\\text{{ W/(K}}\\cdot\\text{{PWM)}}$, "
+        f"$b_f = {float(phys.get('b_f_c_per_s_pwm', 0.0)):.6f}\\text{{ °C/(s}}\\cdot\\text{{PWM)}}$, "
+        if fan_enabled
+        else "Cooling Fan: Disabled (passive heat loss $G_{a0}$ only), "
+    )
 
     lines: list[str] = [
         "# Thermal Chamber Digital Twin — Mathematical Model Summary (Chapter 11)\n\n",
         f"Generated: {datetime.now().isoformat(timespec='seconds')}\n\n",
         "## 1. Governing State-Space & FOPDT Equations\n",
-        "- Deviation state vector: $\\tilde{x} = [T_h - T_{\\text{amb}},\\; T_a - T_{\\text{amb}},\\; d]^T$, input $u = [u_{\\text{heater}},\\; u_{\\text{fan}}]^T$, output $y = T_a - T_{\\text{amb}}$.\n",
+        f"- Deviation state vector: $\\tilde{{x}} = [T_h - T_{{\\text{{amb}}}},\\; T_a - T_{{\\text{{amb}}}},\\; d]^T$, {input_desc}, output $y = T_a - T_{{\\text{{amb}}}}$.\n",
         "- Continuous model: $\\dot{\\tilde{x}} = A\\tilde{x} + Bu$, discretized via exact ZOH at $T_s = "
         + f"{ts_s:.3f}"
         + "\\text{ s}$ with an external FIFO input delay buffer of $\\theta = "
@@ -316,7 +335,7 @@ def _write_model_summary_md(diagnostics: dict[str, Any], output_path: Path) -> N
         + f"(Prediction Horizon: {float(fopdt.get('horizon_s', 18.0)):.1f} s).\n\n",
         "## 2. Physical Parameters & Controller Gains\n",
         f"- $C_h = {float(phys.get('c_h_j_per_k', 0.0)):.3f}\\text{{ J/K}}$, $C_a = {float(phys.get('c_a_j_per_k', 0.0)):.3f}\\text{{ J/K}}$, $G_{{ha}} = {float(phys.get('g_ha_w_per_k', 0.0)):.3f}\\text{{ W/K}}$, $G_{{a0}} = {float(phys.get('g_a0_w_per_k', 0.0)):.3f}\\text{{ W/K}}$\n",
-        f"- $\\kappa_h = {float(phys.get('kappa_h_w_per_pwm', 0.0)):.4f}\\text{{ W/PWM}}$, $\\kappa_f = {float(phys.get('kappa_f_w_per_k_pwm', 0.0)):.4f}\\text{{ W/(K}}\\cdot\\text{{PWM)}}$, $b_f = {float(phys.get('b_f_c_per_s_pwm', 0.0)):.6f}\\text{{ °C/(s}}\\cdot\\text{{PWM)}}$, $T_{{\\text{{amb}}}} = {float(phys.get('t_amb_c', 25.0)):.2f}\\,^\\circ\\text{{C}}$\n",
+        f"- $\\kappa_h = {float(phys.get('kappa_h_w_per_pwm', 0.0)):.4f}\\text{{ W/PWM}}$, {cooling_param}$T_{{\\text{{amb}}}} = {float(phys.get('t_amb_c', 25.0)):.2f}\\,^\\circ\\text{{C}}$\n",
         f"- Active PID Gains: $K_p = {float(pid.get('kp', 0.0)):.4f}$, $K_i = {float(pid.get('ki', 0.0)):.4f}$, $K_d = {float(pid.get('kd', 0.0)):.4f}$\n",
         f"- State-Feedback Gains: $\\bar{{N}} = {float(diagnostics.get('N_bar', 0.0)):.6f}$, $k_d = {float(diagnostics.get('k_d', 0.0)):.6f}$\n\n",
         "## 3. Observability & Stability Verification\n",
@@ -374,11 +393,22 @@ def export_report_package(
     t0 = records[0].timestamp_s
     t_rel = [r.timestamp_s - t0 for r in records]
 
+    fan_enabled = (
+        bool(diagnostics.get("fan_enabled", True))
+        if diagnostics is not None
+        else any(r.fan_pwm > 0 for r in records)
+    )
+
     _write_csv(records, session_dir / "session_telemetry.csv")
     _plot_temperature_prediction(records, t_rel, session_dir / "fig1_temperature_prediction.png")
     _plot_residual_and_faults(records, t_rel, session_dir / "fig2_residual_and_faults.png")
     _plot_soft_sensors(records, t_rel, session_dir / "fig3_soft_sensors.png")
-    _plot_control_effort(records, t_rel, session_dir / "fig4_control_effort.png")
+    _plot_control_effort(
+        records,
+        t_rel,
+        session_dir / "fig4_control_effort.png",
+        fan_enabled=fan_enabled,
+    )
     if diagnostics is not None:
         _write_model_summary_md(diagnostics, session_dir / "model_summary.md")
 

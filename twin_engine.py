@@ -381,6 +381,7 @@ class DigitalTwinEngine:
         self._pred_hyst_c: float = float(pred_cfg["hysteresis_c"])
         self._pred_slew_c_per_s: float = float(pred_cfg["setpoint_rate_limit_c_per_s"])
 
+        self._fan_enabled: bool = bool(fan_cfg.get("enabled", True))
         self._fan_on_margin_c: float = float(fan_cfg["on_margin_c"])
         self._fan_off_margin_c: float = float(fan_cfg["off_margin_c"])
         self._fan_auto_pwm: int = int(fan_cfg["auto_pwm"])
@@ -616,6 +617,7 @@ class DigitalTwinEngine:
             "cl_max_eig": float(np.max(np.abs(self._cl_eigs))),
             "pole_speed_multiplier": self._pole_speed_multiplier,
             "ts_s": self._ts,
+            "fan_enabled": self._fan_enabled,
             "physical": {
                 "c_h_j_per_k": float(plant_cfg["c_h_j_per_k"]),
                 "c_a_j_per_k": c_a,
@@ -899,6 +901,9 @@ class DigitalTwinEngine:
 
     def _compute_fan_command(self, y_ctrl_c: float, setpoint_c: float, overheat: bool) -> int:
         """Compute cooling fan PWM with hysteresis around ``setpoint_c`` and overheat override."""
+        if not self._fan_enabled:
+            self._fan_on = False
+            return 0
         if overheat:
             self._fan_on = True
             return self._fan_pwm_max
@@ -1043,12 +1048,15 @@ class DigitalTwinEngine:
         max_delta = max(-ramp_step, min(ramp_step, target_max - self._effective_heater_max))
         self._effective_heater_max += max_delta
 
-        if (not link_connected) or self._virtual_watchdog_expired or hard_overheat:
+        fanless_overheat_cutoff = overheat_active and (not self._fan_enabled)
+        if (not link_connected) or self._virtual_watchdog_expired or hard_overheat or fanless_overheat_cutoff:
             heater_pwm = self._safe_heater_pwm
-            fan_pwm = self._safe_fan_pwm
+            fan_pwm = 0 if not self._fan_enabled else self._safe_fan_pwm
             self._last_heater_pwm_float = float(heater_pwm)
             self._pid_y_prev = y_ctrl_c
-            self._fan_on = True
+            self._u_bump = 0.0
+            self._pending_bumpless_align = True
+            self._fan_on = self._fan_enabled and (fan_pwm > 0)
         else:
             heater_pwm = self._compute_heater_command(
                 y_ctrl_c, sp_clamped, setpoint_adj_c, d_hat_w, dt

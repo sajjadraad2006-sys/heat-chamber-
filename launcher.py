@@ -42,7 +42,7 @@ _SKIP_PORT_KEYWORDS: tuple[str, ...] = (
     "virtual",
     "incoming",
 )
-_DEFAULT_PROBE_TIMEOUT_S: float = 2.2
+_DEFAULT_PROBE_TIMEOUT_S: float = 3.5
 _DEFAULT_MIN_VALID_LINES: int = 2
 
 
@@ -186,7 +186,7 @@ def prompt_calibration_if_needed(
     print("  NOTICE: Real Thermal Chamber hardware detected, but")
     print("  'sys_id.hardware_calibrated' is FALSE in config.json.")
     print("  Current model constants and exports/ belong to Mock defaults.")
-    print("  Calibration takes ~4.5 min and ENERGIZES THE HEATER (~60% PWM).")
+    print("  Calibration takes ~4.5 min and ENERGIZES THE LAMPS (~60-70% PWM).")
     print("=" * 68)
     try:
         reply = input_fn(

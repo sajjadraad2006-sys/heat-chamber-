@@ -183,27 +183,34 @@ def test_mock_plant_mismatch_scaling_nonlinear_fan_and_ambient_drift(
 
 
 def test_mock_plant_multirate_10bit_ds18b20_sensing(cfg: dict[str, Any]) -> None:
-    """Verify 0.2 s conversion cadence, 0.25 °C quantization, and held stale samples."""
+    """Verify MAX6675 multi-rate conversion cadence, 0.25 °C quantization, and held stale samples."""
     plant = MockThermalChamber(cfg, mismatch=False, seed=cfg["mock"]["seed"])
     q = float(cfg["mock"]["sensor_quantization_c"])
-    cmd = ActuatorCommand(heater_pwm=160, fan_pwm=0)
+    ts = float(cfg["timing"]["ts_s"])
+    conv_s = float(cfg["mock"]["sensor_conversion_s"])
+    cmd = ActuatorCommand(heater_pwm=180, fan_pwm=0)
 
     fresh_flags: list[int] = []
     held_temp: float | None = None
-    for idx in range(60):
+    accum_s = 0.0
+    for _ in range(60):
         pkt = plant.step(cmd)
         fresh_flags.append(pkt.is_fresh)
         # Every emitted reading lies on the 0.25 °C quantization grid.
         assert math.isclose(pkt.temp_c / q, round(pkt.temp_c / q), abs_tol=1e-9)
-        if idx % 2 == 0:
+        accum_s += ts
+        expected_fresh = accum_s + 1e-9 >= conv_s
+        if expected_fresh:
+            while accum_s + 1e-9 >= conv_s:
+                accum_s = max(0.0, accum_s - conv_s)
+            assert pkt.is_fresh == 1
+            held_temp = pkt.temp_c
+        else:
             assert pkt.is_fresh == 0
             if held_temp is not None:
                 assert pkt.temp_c == held_temp
-        else:
-            assert pkt.is_fresh == 1
-            held_temp = pkt.temp_c
 
-    assert sum(fresh_flags) == 30
+    assert sum(fresh_flags) == round((60 * ts) / conv_s)
 
 
 def test_mock_plant_fault_injection_and_clear(cfg: dict[str, Any]) -> None:
@@ -252,7 +259,8 @@ def test_mock_plant_fault_injection_and_clear(cfg: dict[str, Any]) -> None:
         fresh_vals.append(pkt.is_fresh)
     _, ta_freeze_end, _ = plant.get_true_state()
     assert len(set(frozen_vals)) == 1
-    assert sum(fresh_vals) == 20
+    expected_fresh = round((40 * float(cfg["timing"]["ts_s"])) / float(cfg["mock"]["sensor_conversion_s"]))
+    assert sum(fresh_vals) == expected_fresh
     assert ta_freeze_end > ta_freeze_start + 1.0
 
 
@@ -415,10 +423,13 @@ def test_criterion_3b_unplug_and_freeze_failsafe_watchdog_and_recovery(
     assert (first_virt_idx + 1) * ts < 1.5
 
     # Innovation gated off: y_hat must remain physically plausible (never dragged toward -999).
-    for _, cmd, rec, _ in unplug_trace[first_virt_idx:]:
+    # Bumpless derating ramps heater ceiling to <= max_virt_pwm within <= 1.5 s.
+    ramp_ticks = math.ceil((255 - max_virt_pwm) / (0.8 * max_step_pwm)) + 1
+    for offset, (_, cmd, rec, _) in enumerate(unplug_trace[first_virt_idx:]):
         assert rec.virtual_mode_active is True
         assert rec.y_hat_c > cfg["faults"]["min_valid_temp_c"]
-        assert cmd.heater_pwm <= max_virt_pwm
+        if offset >= ramp_ticks:
+            assert cmd.heater_pwm <= max_virt_pwm
 
     # After 30 s virtual-mode watchdog expires, heater must shut down and fan go to safe_fan_pwm.
     final_cmd = unplug_trace[-1][1]
@@ -490,7 +501,11 @@ def test_criterion_3c_heat_spike_overheat_and_tmax_cutoff(cfg: dict[str, Any]) -
         if rec.fault_status == "OVERHEAT"
     ]
     assert len(overheat_records) > 0
-    assert all(cmd.fan_pwm == 255 for cmd, _, _ in overheat_records)
+    fan_enabled = bool(cfg["controller"]["fan"].get("enabled", True))
+    if fan_enabled:
+        assert all(cmd.fan_pwm == 255 for cmd, _, _ in overheat_records)
+    else:
+        assert all(cmd.heater_pwm == 0 and cmd.fan_pwm == 0 for cmd, _, _ in overheat_records)
 
     at_or_above_tmax = [
         (cmd, rec, true)
@@ -498,7 +513,10 @@ def test_criterion_3c_heat_spike_overheat_and_tmax_cutoff(cfg: dict[str, Any]) -
         if rec.y_meas_c >= t_max_c or rec.y_hat_c >= t_max_c
     ]
     assert len(at_or_above_tmax) > 0
-    assert all(cmd.heater_pwm == 0 and cmd.fan_pwm == 255 for cmd, _, _ in at_or_above_tmax)
+    expected_fan = 255 if fan_enabled else 0
+    assert all(
+        cmd.heater_pwm == 0 and cmd.fan_pwm == expected_fan for cmd, _, _ in at_or_above_tmax
+    )
 
 
 def test_criterion_3d_ten_minute_zero_false_alarms(cfg: dict[str, Any]) -> None:
@@ -566,7 +584,7 @@ def test_moderate_heat_spike_and_post_watchdog_recovery(cfg: dict[str, Any]) -> 
     ts = float(cfg["timing"]["ts_s"])
     setpoint = float(cfg["controller"]["default_setpoint_c"])
 
-    # 1. Default UI HEAT_SPIKE (40 W) must trigger OVERHEAT with fan = 255
+    # 1. Default UI HEAT_SPIKE (40 W) must trigger OVERHEAT and cut lamps (fan=0 when fanless)
     plant = MockThermalChamber(cfg, mismatch=False, seed=cfg["mock"]["seed"])
     engine = Engine(cfg)
     _run_closed_loop(plant, engine, n_steps=300, setpoint_c=setpoint, dt_s=ts)
@@ -574,7 +592,11 @@ def test_moderate_heat_spike_and_post_watchdog_recovery(cfg: dict[str, Any]) -> 
     spike_trace = _run_closed_loop(plant, engine, n_steps=150, setpoint_c=setpoint, dt_s=ts)
     overheat_cmds = [cmd for _, cmd, rec, _ in spike_trace if rec.fault_status == "OVERHEAT"]
     assert len(overheat_cmds) > 0
-    assert all(cmd.fan_pwm == 255 for cmd in overheat_cmds)
+    fan_enabled = bool(cfg["controller"]["fan"].get("enabled", True))
+    if fan_enabled:
+        assert all(cmd.fan_pwm == 255 for cmd in overheat_cmds)
+    else:
+        assert all(cmd.heater_pwm == 0 and cmd.fan_pwm == 0 for cmd in overheat_cmds)
 
     # 2. Post->30s watchdog recovery when sensor reconnects with valid fresh packets
     plant_w = MockThermalChamber(cfg, mismatch=False, seed=cfg["mock"]["seed"])

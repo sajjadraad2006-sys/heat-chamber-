@@ -331,7 +331,7 @@ def fit_two_state_from_fopdt(
     theta_init = float(np.clip(theta_fopdt - 0.5 * (c_h_init / g_ha_init), 0.0, 20.0))
 
     fan_active = bool(np.max(u_f_arr) > 1e-6)
-    kappa_f_default = 0.01
+    kappa_f_default = 0.0
 
     if fan_active:
         x0 = np.array([c_total_init, g_ha_init, kappa_h_init, kappa_f_default, theta_init], dtype=np.float64)
@@ -596,7 +596,8 @@ def run_sys_id(
     step_pwm = int(sys_cfg["step_pwm"])
     heat_dur = float(sys_cfg["heat_duration_s"])
     cool_dur = float(sys_cfg["cool_duration_s"])
-    cool_fan = int(sys_cfg["cool_fan_pwm"])
+    fan_enabled = bool(config["controller"]["fan"].get("enabled", True))
+    cool_fan = int(sys_cfg["cool_fan_pwm"]) if fan_enabled else 0
     val_pwm = int(sys_cfg["validation_pwm"])
     val_dur = float(sys_cfg["validation_duration_s"])
     split_fraction = float(sys_cfg["parameter_split_ch_fraction"])

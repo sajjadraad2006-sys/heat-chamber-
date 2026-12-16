@@ -1,8 +1,9 @@
 """Cross-platform TCP serial MCU emulator for closed-loop Digital Twin testing.
 
-Emulates an Arduino/ESP32 microcontroller running the 10-bit DS18B20 firmware
-over a localhost TCP socket compatible with ``serial.serial_for_url("socket://...")``
-on both Windows and Linux (zero POSIX ``pty`` dependency).
+Emulates an Arduino Uno microcontroller running the MAX6675 Type-K thermocouple
+and lamp-only MOSFET firmware over a localhost TCP socket compatible with
+``serial.serial_for_url("socket://...")`` on both Windows and Linux (zero POSIX
+``pty`` dependency).
 
 Features:
 - Physics backed by `MockThermalChamber` stepped at exact ``Ts`` cadence.
@@ -67,6 +68,7 @@ class FakeMCUServer:
         self._safe_fan_pwm: int = int(serial_cfg["safe_fan_pwm"])
         self._heater_min: int = int(ctrl_cfg["heater_pwm_min"])
         self._heater_max: int = int(ctrl_cfg["heater_pwm_max"])
+        self._fan_enabled: bool = bool(ctrl_cfg["fan"].get("enabled", True))
         self._fan_min: int = int(ctrl_cfg["fan_pwm_min"])
         self._fan_max: int = int(ctrl_cfg["fan_pwm_max"])
         self._t_max_c: float = float(faults_cfg["t_max_c"])
@@ -173,7 +175,7 @@ class FakeMCUServer:
         self._rx_buffer.clear()
 
     def _parse_rx_lines(self, now: float) -> None:
-        """Parse all complete ``<heater_pwm>,<fan_pwm>\\n`` commands in ``_rx_buffer``."""
+        """Parse all complete ``<heater_pwm>,<fan_pwm>\\n`` or ``<heater_pwm>\\n`` commands."""
         while True:
             idx = self._rx_buffer.find(b"\n")
             if idx < 0:
@@ -184,15 +186,24 @@ class FakeMCUServer:
             if not text:
                 continue
             parts = text.split(",")
-            if len(parts) != 2:
-                continue
-            try:
-                h_raw = int(parts[0].strip())
-                f_raw = int(parts[1].strip())
-            except ValueError:
+            if len(parts) == 1:
+                try:
+                    h_raw = int(parts[0].strip())
+                except ValueError:
+                    continue
+                f_raw = 0
+            elif len(parts) == 2:
+                try:
+                    h_raw = int(parts[0].strip())
+                    f_raw = int(parts[1].strip())
+                except ValueError:
+                    continue
+            else:
                 continue
             h_clamped = max(self._heater_min, min(self._heater_max, h_raw))
-            f_clamped = max(self._fan_min, min(self._fan_max, f_raw))
+            f_clamped = (
+                max(self._fan_min, min(self._fan_max, f_raw)) if self._fan_enabled else 0
+            )
             with self._lock:
                 self._pc_cmd = ActuatorCommand(heater_pwm=h_clamped, fan_pwm=f_clamped)
                 self._last_cmd_rx_s = now
@@ -273,7 +284,7 @@ class FakeMCUServer:
             if watchdog_expired:
                 cmd = ActuatorCommand(
                     heater_pwm=self._safe_heater_pwm,
-                    fan_pwm=self._safe_fan_pwm,
+                    fan_pwm=self._safe_fan_pwm if self._fan_enabled else 0,
                 )
 
             _, t_a_true, _ = self._plant.get_true_state()
@@ -283,7 +294,10 @@ class FakeMCUServer:
                 or last_pkt.temp_c >= self._t_max_c
                 or last_pkt.temp_c <= self._disconnect_sentinel_c
             ):
-                cmd = ActuatorCommand(heater_pwm=self._heater_min, fan_pwm=self._fan_max)
+                cmd = ActuatorCommand(
+                    heater_pwm=self._heater_min,
+                    fan_pwm=self._fan_max if self._fan_enabled else 0,
+                )
 
             self._effective_cmd = cmd
             packet = self._plant.step(cmd, dt_s=self._ts_s)

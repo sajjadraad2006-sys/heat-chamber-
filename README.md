@@ -2,7 +2,7 @@
 
 **Mechatronics Engineering — Control Systems Lab (Chapter 11: PID Control, State-Space Feedback & State Observers / Soft Sensors)**
 
-A production-grade, real-time Closed-Loop Digital Twin for a benchtop Thermal Chamber featuring a Mock-First architecture, augmented 3-state Luenberger observer ($\hat{T}_h, \hat{T}_a, \hat{d}$), 18 s FOPDT Predictive Overshoot Prevention, State-Feedback with exact discrete disturbance cancellation, multi-rate 10-bit DS18B20 synchronization, fault isolation with Fail-Safe Virtual Sensor Mode, and a live Plotly Dash dashboard with 300-DPI report export.
+A production-grade, real-time Closed-Loop Digital Twin for a benchtop Thermal Chamber featuring a Mock-First architecture, augmented 3-state Luenberger observer ($\hat{T}_h, \hat{T}_a, \hat{d}$), 18 s FOPDT Predictive Overshoot Prevention, State-Feedback with exact discrete disturbance cancellation, multi-rate MAX6675 Type-K thermocouple synchronization (`0.25 °C`, `250 ms`), lamp-only MOSFET PWM control (`2×12V/21W = 42W`, no cooling fan / passive cooling), fault isolation with Fail-Safe Virtual Sensor Mode, and a live Plotly Dash dashboard with 300-DPI report export.
 
 ---
 
@@ -59,13 +59,13 @@ Tests the **exact** `SerialPlantIO` code path cross-platform (Windows & Linux) w
    python app.py
    ```
 
-### C. Physical Hardware (Arduino Uno/Mega or ESP32)
-1. Flash `firmware/thermal_chamber.ino` using Arduino IDE / `arduino-cli` (`OneWire` + `DallasTemperature` libraries).
+### C. Physical Hardware (Arduino Uno + 2×21W Lamps MOSFET + MAX6675)
+1. Flash `firmware/thermal_chamber.ino` using Arduino IDE / `arduino-cli` (**no external sensor libraries needed** — MAX6675 bit-banged SPI is built in).
 2. Update `config.json`:
    - `"use_real_hardware": true`
    - **Windows:** `"port": "COM3"` (check Device Manager → Ports).
    - **Ubuntu Linux:** `"port": "/dev/ttyUSB0"` or `"/dev/ttyACM0"` (ensure user is in `dialout` group: `sudo usermod -aG dialout $USER`).
-3. Launch `python app.py` (even if the USB cable is unplugged at boot, the UI starts cleanly in `LINK LOST` with safe `(0, 255)` commands and auto-connects once plugged in).
+3. Launch `python app.py` (even if the USB cable is unplugged at boot, the UI starts cleanly in `LINK LOST` with safe `(0, 0)` lamp-off commands and auto-connects once plugged in).
 
 ---
 
@@ -85,7 +85,7 @@ python sys_id.py --from-csv path/to/step_log.csv
 ---
 
 ## 4. Wiring & Safety Summary (`firmware/thermal_chamber.ino`)
-- **DS18B20 (10-bit non-blocking, 187.5 ms):** Data pin (`D2` Uno / `GPIO 4` ESP32) with `4.7 kΩ` pull-up to `3.3V`/`5V`.
-- **Heater MOSFET:** Logic-level N-channel MOSFET (e.g., IRLZ44N) on `D9` (Uno) / `GPIO 16` (ESP32) with `220 Ω` gate resistor + `10 kΩ` pull-down.
-- **Cooling Fan MOSFET:** Logic-level MOSFET on `D10` (Uno) / `GPIO 17` (ESP32) with **1N4007/1N5819 flyback diode** across fan terminals.
-- **Mandatory Physical Safety:** Install a **series thermal fuse** (e.g., `90–95 °C` cutoff) on the 12V heater rail independent of software/MCU control.
+- **MAX6675 + Type-K Thermocouple (`0.25 °C`, 250 ms polling):** `+5V` and `Common GND` from Arduino; `SCK -> D6`, `CS -> D5`, `SO -> D4` (per diagram Wire Key).
+- **Lamps MOSFET (`Q1`, IRLZ44N, 2× 12V/21W parallel = 42 W, ~3.5 A):** Gate driven via `D9` (`220 Ω` series `R1` + `10 kΩ` pull-down `R2` to GND), Drain to lamp negative, Source to Common GND (use a heatsink on `Q1`; never route lamp current through a breadboard).
+- **No Cooling Fan:** Cooling / heat reduction is handled by dimming or turning off the lamps (`heater_pwm -> 0`) with passive natural heat loss (`fan.enabled: false`).
+- **Mandatory Physical Safety:** `F1 10 A` main fuse and **TF1 95 °C series thermal cutoff fuse** on the `+12V` lamp rail, independent of Arduino/PC software (`T_max = 85 °C` software cutoff).

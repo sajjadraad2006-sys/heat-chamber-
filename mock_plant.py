@@ -103,6 +103,7 @@ class MockThermalChamber:
 
         self._heater_pwm_min: float = float(ctrl_cfg["heater_pwm_min"])
         self._heater_pwm_max: float = float(ctrl_cfg["heater_pwm_max"])
+        self._fan_enabled: bool = bool(ctrl_cfg["fan"].get("enabled", True))
         self._fan_pwm_min: float = float(ctrl_cfg["fan_pwm_min"])
         self._fan_pwm_max: float = float(ctrl_cfg["fan_pwm_max"])
 
@@ -221,7 +222,11 @@ class MockThermalChamber:
             raise ValueError(f"dt_s must be > 0, got {dt}")
 
         u_h = min(self._heater_pwm_max, max(self._heater_pwm_min, float(cmd.heater_pwm)))
-        u_f = min(self._fan_pwm_max, max(self._fan_pwm_min, float(cmd.fan_pwm)))
+        u_f = (
+            min(self._fan_pwm_max, max(self._fan_pwm_min, float(cmd.fan_pwm)))
+            if self._fan_enabled
+            else 0.0
+        )
 
         if self._delay_steps > 0:
             u_h_del, u_f_del = self._delay_buf[0]

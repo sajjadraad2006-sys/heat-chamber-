@@ -93,14 +93,22 @@ class SerialPlantIO:
 
         self._heater_min: int = int(ctrl_cfg["heater_pwm_min"])
         self._heater_max: int = int(ctrl_cfg["heater_pwm_max"])
+        self._fan_enabled: bool = bool(ctrl_cfg["fan"].get("enabled", True))
         self._fan_min: int = int(ctrl_cfg["fan_pwm_min"])
         self._fan_max: int = int(ctrl_cfg["fan_pwm_max"])
+        self._is_physical_serial: bool = not self._port.lower().startswith("socket://")
+        self._connect_grace_ms: float = (
+            max(self._link_loss_timeout_ms, 3500.0)
+            if self._is_physical_serial
+            else self._link_loss_timeout_ms
+        )
 
         self._lock = threading.Lock()
         self._ser: serial.SerialBase | None = None
         self._closed: bool = False
         self._connected: bool = False
         self._awaiting_reconnect_packet: bool = False
+        self._awaiting_first_packet: bool = self._is_physical_serial
         self._reconnecting: bool = False
         self._reconnect_thread: threading.Thread | None = None
         self._last_reconnect_attempt_s: float = 0.0
@@ -149,6 +157,7 @@ class SerialPlantIO:
             self._ser = ser
             self._connected = True
             self._awaiting_reconnect_packet = False
+            self._awaiting_first_packet = self._is_physical_serial
             self._connect_start_s = now
             self._last_valid_rx_s = now
 
@@ -329,6 +338,7 @@ class SerialPlantIO:
                 was_awaiting = self._awaiting_reconnect_packet
                 self._connected = True
                 self._awaiting_reconnect_packet = False
+                self._awaiting_first_packet = False
 
                 if self._last_valid_rx_s is not None and not was_awaiting:
                     dt_rx = max(0.0, now - self._last_valid_rx_s)
@@ -371,9 +381,14 @@ class SerialPlantIO:
                     self._drop_connection_unlocked(now)
                 return self._sentinel_packet(now)
 
+            timeout_ms = (
+                self._connect_grace_ms
+                if self._awaiting_first_packet
+                else self._link_loss_timeout_ms
+            )
             if (
                 self._last_valid_rx_s is not None
-                and (now - self._last_valid_rx_s) * 1000.0 > self._link_loss_timeout_ms
+                and (now - self._last_valid_rx_s) * 1000.0 > timeout_ms
             ):
                 self._drop_connection_unlocked(now)
                 return self._sentinel_packet(now)
@@ -395,7 +410,11 @@ class SerialPlantIO:
         disconnected and scheduling background reconnection without raising.
         """
         heater = max(self._heater_min, min(self._heater_max, int(cmd.heater_pwm)))
-        fan = max(self._fan_min, min(self._fan_max, int(cmd.fan_pwm)))
+        fan = (
+            max(self._fan_min, min(self._fan_max, int(cmd.fan_pwm)))
+            if self._fan_enabled
+            else 0
+        )
         payload = f"{heater},{fan}\n".encode("ascii")
         now = time.perf_counter()
 

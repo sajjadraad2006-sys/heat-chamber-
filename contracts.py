@@ -80,12 +80,12 @@ class ActuatorCommand:
     """Clamped PWM actuator command sent to the thermal chamber.
 
     Attributes:
-        heater_pwm: Resistive heater duty command in [0, 255].
-        fan_pwm: Cooling fan duty command in [0, 255].
+        heater_pwm: Lamps / heater MOSFET duty command in [0, 255].
+        fan_pwm: Cooling fan duty command in [0, 255] (always 0 when ``fan.enabled`` is False).
     """
 
     heater_pwm: int
-    fan_pwm: int
+    fan_pwm: int = 0
 
 
 @dataclass(frozen=True)
@@ -241,9 +241,9 @@ def validate_config(cfg: dict[str, Any]) -> dict[str, Any]:
         "g_ha_w_per_k",
         "g_a0_w_per_k",
         "kappa_h_w_per_pwm",
-        "kappa_f_w_per_k_pwm",
     ):
         _require_number(plant, "plant", k, strictly_positive=True)
+    _require_number(plant, "plant", "kappa_f_w_per_k_pwm", min_val=0.0)
     _require_number(plant, "plant", "t_amb_c", min_val=-20.0, max_val=60.0)
     _require_number(plant, "plant", "t_a_nom_c", min_val=0.0, max_val=150.0)
     _require_number(plant, "plant", "u_f_nom_pwm", min_val=0.0, max_val=255.0)
@@ -325,6 +325,9 @@ def validate_config(cfg: dict[str, Any]) -> dict[str, Any]:
     _require_number(sf, "controller.state_feedback", "bumpless_max_step_pwm", strictly_positive=True)
 
     fan = _require_section(ctrl, "fan")
+    fan.setdefault("enabled", True)
+    if not isinstance(fan["enabled"], bool):
+        raise ValueError("config.json 'controller.fan.enabled' must be boolean")
     _require_number(fan, "controller.fan", "on_margin_c", min_val=0.0)
     _require_number(fan, "controller.fan", "off_margin_c", min_val=0.0)
     _require_number(fan, "controller.fan", "auto_pwm", min_val=0, max_val=255)
