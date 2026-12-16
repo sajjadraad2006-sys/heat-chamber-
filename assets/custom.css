@@ -1,0 +1,44 @@
+/* High-contrast Dark Industry 4.0 overrides for Dash 4 + DARKLY sliders & inputs */
+
+.rc-slider-mark-text {
+    color: #cbd5e1 !important;
+    font-size: 0.78rem;
+}
+
+.rc-slider-mark-text-active {
+    color: #f8fafc !important;
+    font-weight: 600;
+}
+
+.rc-slider-tooltip-inner {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+    border: 1px solid #475569 !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+}
+
+.rc-slider-tooltip-arrow {
+    border-top-color: #475569 !important;
+}
+
+.dash-slider-input,
+.rc-slider input[type="number"],
+.dash-input,
+.form-control {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+    border: 1px solid #475569 !important;
+}
+
+.rc-slider-rail {
+    background-color: #334155 !important;
+}
+
+.rc-slider-track {
+    background-color: #38bdf8 !important;
+}
+
+.rc-slider-handle {
+    border-color: #38bdf8 !important;
+    background-color: #0f172a !important;
+}

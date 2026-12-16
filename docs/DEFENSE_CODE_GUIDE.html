@@ -1,0 +1,2136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الشرح الكامل للتوأم الرقمي — Thermal Chamber Digital Twin Guide</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Highlight.js -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-light.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/cpp.min.js"></script>
+
+  <!-- MathJax v3 (SVG Renderer for clean PDF printing) -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        processEscapes: true
+      },
+      svg: {
+        fontCache: 'global'
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --paper: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --green: #15803d;
+      --green-soft: #f0fdf4;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --red: #b91c1c;
+      --red-soft: #fef2f2;
+      --purple: #6d28d9;
+      --purple-soft: #f5f3ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 28px 18px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Cairo", "Segoe UI", Tahoma, sans-serif;
+      font-size: 15px;
+      line-height: 1.85;
+    }
+
+    .doc {
+      max-width: 1060px;
+      margin: 0 auto;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 65%, #0369a1 100%);
+      color: #ffffff;
+      padding: 34px 36px;
+      border-radius: 16px;
+      margin-bottom: 24px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+    }
+
+    .hero .kicker {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 3px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: #e0f2fe;
+      direction: ltr;
+    }
+
+    .hero h1 {
+      margin: 0 0 10px 0;
+      font-size: 27px;
+      font-weight: 800;
+      line-height: 1.4;
+    }
+
+    .hero p {
+      margin: 0;
+      color: #dbeafe;
+      font-size: 15.5px;
+      max-width: 880px;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .stat-card .lbl {
+      font-size: 12px;
+      color: #bfdbfe;
+      display: block;
+    }
+
+    .stat-card .val {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #ffffff;
+      direction: ltr;
+      display: inline-block;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    /* Chapters */
+    .chapter {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 28px;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .chapter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+    }
+
+    .chapter-title-wrap {
+      display: flex;
+      align-items: center;
+    }
+
+    .chapter-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 16px;
+      margin-left: 10px;
+      flex-shrink: 0;
+    }
+
+    .chapter-head h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .file-pill {
+      direction: ltr;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      white-space: nowrap;
+    }
+
+    h3 {
+      margin: 18px 0 8px 0;
+      font-size: 17px;
+      font-weight: 800;
+      color: #1e293b;
+      border-right: 4px solid var(--blue);
+      padding-right: 10px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .chapter-head {
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    p { margin: 6px 0 12px 0; }
+    ul, ol { margin: 6px 0 14px 0; padding-right: 22px; }
+    li { margin-bottom: 6px; }
+
+    /* Inline code & MathJax RTL protection */
+    code:not(.hljs) {
+      font-family: "JetBrains Mono", "Consolas", monospace;
+      font-size: 12.8px;
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 1px 6px;
+      border-radius: 5px;
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+    }
+
+    mjx-container {
+      direction: ltr !important;
+      unicode-bidi: isolate !important;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 10px;
+      padding: 13px 16px;
+      margin: 12px 0 16px 0;
+      page-break-inside: avoid;
+    }
+
+    .callout-title {
+      font-weight: 800;
+      font-size: 14.5px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .c-simple {
+      background: var(--blue-soft);
+      border: 1px solid #bfdbfe;
+      border-right: 5px solid var(--blue);
+    }
+    .c-simple .callout-title { color: var(--blue); }
+
+    .c-why {
+      background: var(--green-soft);
+      border: 1px solid #bbf7d0;
+      border-right: 5px solid var(--green);
+    }
+    .c-why .callout-title { color: var(--green); }
+
+    .c-warn {
+      background: var(--amber-soft);
+      border: 1px solid #fde68a;
+      border-right: 5px solid var(--amber);
+    }
+    .c-warn .callout-title { color: var(--amber); }
+
+    .c-fault {
+      background: var(--red-soft);
+      border: 1px solid #fecaca;
+      border-right: 5px solid var(--red);
+    }
+    .c-fault .callout-title { color: var(--red); }
+
+    /* Math Card */
+    .math-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-top: 4px solid var(--purple);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin: 14px 0;
+      page-break-inside: avoid;
+    }
+
+    .math-label {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--purple);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .math-body {
+      direction: ltr;
+      text-align: center;
+      overflow-x: auto;
+      padding: 6px 4px;
+      font-size: 15.5px;
+    }
+
+    /* Prevent Chromium PDF hairline stroke from making MathJax SVG equations look bold */
+    mjx-container[jax="SVG"] {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-weight: 400 !important;
+    }
+    mjx-container[jax="SVG"] svg g,
+    mjx-container[jax="SVG"] svg path,
+    mjx-container[jax="SVG"] svg use {
+      stroke: none !important;
+    }
+    mjx-container[jax="SVG"] svg line {
+      stroke: currentColor !important;
+    }
+
+    /* Verbatim Code Block with Exact File Line Numbers */
+    .code-wrap {
+      border: 1px solid #94a3b8;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 12px 0;
+      background: #fafafa;
+    }
+
+    .code-bar {
+      direction: ltr;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 7px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      gap: 10px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .code-bar .path {
+      color: #7dd3fc;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .code-bar .desc {
+      color: #e2e8f0;
+      font-family: "Cairo", sans-serif;
+      font-size: 12.5px;
+      direction: rtl;
+      text-align: right;
+    }
+
+    .code-grid {
+      display: flex;
+      direction: ltr;
+      text-align: left;
+      overflow-x: auto;
+      background: #fafafa;
+    }
+
+    .line-nums {
+      user-select: none;
+      background: #eef2f6;
+      color: #64748b;
+      border-right: 1px solid #cbd5e1;
+      padding: 12px 10px;
+      text-align: right;
+      font-family: "JetBrains Mono", "Consolas", monospace;
+      font-size: 11.8px;
+      line-height: 1.58;
+      flex-shrink: 0;
+      white-space: pre;
+    }
+
+    .code-grid pre {
+      margin: 0;
+      padding: 0;
+      flex: 1;
+      background: transparent;
+    }
+
+    .code-grid pre code.hljs {
+      display: block;
+      padding: 12px 14px;
+      background: transparent;
+      font-family: "JetBrains Mono", "Consolas", monospace;
+      font-size: 11.8px;
+      line-height: 1.58;
+      white-space: pre;
+      overflow-x: visible;
+    }
+
+    /* Line-by-line Walkthrough */
+    .walkthrough {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin: 10px 0 14px 0;
+    }
+
+    .walkthrough-title {
+      font-weight: 800;
+      font-size: 14px;
+      color: #0f172a;
+      margin-bottom: 8px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .walk-item {
+      display: grid;
+      grid-template-columns: 115px 1fr;
+      gap: 10px;
+      padding: 7px 0;
+      border-bottom: 1px dashed #e2e8f0;
+      align-items: start;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .walk-item:last-child { border-bottom: none; }
+
+    .walk-lines {
+      direction: ltr;
+      text-align: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: #1d4ed8;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 2px 6px;
+    }
+
+    /* Tables & HTML Diagrams */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 14px 0;
+      font-size: 13.5px;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 11px;
+      text-align: right;
+      vertical-align: top;
+    }
+
+    th {
+      background: #e2e8f0;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    tr:nth-child(even) td { background: #f8fafc; }
+
+    .diagram-box {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin: 12px 0 14px 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .arch-grid {
+      display: grid;
+      grid-template-columns: 1fr 145px 1.25fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .arch-col-phys {
+      background: #eff6ff;
+      border: 2px solid #1d4ed8;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .arch-col-twin {
+      background: #f0fdf4;
+      border: 2px solid #15803d;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .arch-title {
+      text-align: center;
+      font-weight: 800;
+      font-size: 14.5px;
+      margin-bottom: 2px;
+    }
+
+    .arch-sub {
+      text-align: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      direction: ltr;
+      margin-bottom: 10px;
+    }
+
+    .arch-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    .arch-card:last-child { margin-bottom: 0; }
+
+    .arch-arrows {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+      text-align: center;
+      font-size: 11.5px;
+    }
+
+    .arrow-pill {
+      border-radius: 8px;
+      padding: 7px 6px;
+      font-weight: 700;
+    }
+
+    .twin-2x2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    code, pre {
+      font-variant-ligatures: none;
+    }
+
+    .phys-flow {
+      display: grid;
+      grid-template-columns: 1fr 24px 1.15fr 72px 1.2fr 72px 0.9fr;
+      gap: 4px;
+      align-items: center;
+      direction: ltr;
+      text-align: center;
+    }
+
+    .p-node {
+      border-radius: 10px;
+      padding: 9px 7px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .p-node-title {
+      font-weight: 800;
+      font-size: 13px;
+      direction: rtl;
+    }
+
+    .p-arrow {
+      font-weight: 800;
+      color: #b91c1c;
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .p-arrow span {
+      display: block;
+      font-size: 9px;
+      font-family: "JetBrains Mono", monospace;
+      color: #475569;
+      white-space: nowrap;
+    }
+
+    .prio-row {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      direction: ltr;
+      text-align: center;
+    }
+
+    .prio-item {
+      border-radius: 8px;
+      padding: 8px 5px;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .prio-item strong {
+      display: block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      margin-bottom: 2px;
+    }
+
+    .prio-item span {
+      display: block;
+      direction: rtl;
+      font-size: 11px;
+    }
+
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 12px 0;
+    }
+
+    .g-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      background: #fcfcfd;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .g-item strong {
+      color: #1e3a8a;
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    @page {
+      size: A4;
+      margin: 9mm 10mm;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+        font-size: 11.2px;
+        line-height: 1.52;
+      }
+      .chapter {
+        box-shadow: none;
+        padding: 10px 14px;
+        margin-bottom: 8px;
+      }
+      .hero {
+        box-shadow: none;
+        padding: 16px 20px;
+        margin-bottom: 10px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .callout, .math-card, .code-bar, .line-nums, .file-pill, th, .walk-lines, .g-item,
+      .arch-col-phys, .arch-col-twin, .arch-card, .arrow-pill, .p-node, .prio-item {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .math-body {
+        font-size: 13.4px;
+        overflow-x: visible;
+      }
+      .code-wrap {
+        overflow: visible;
+      }
+      .code-grid {
+        overflow-x: visible;
+      }
+      .line-nums {
+        padding: 10px 7px;
+      }
+      .code-grid pre code.hljs {
+        padding: 10px 10px;
+      }
+      .code-grid pre code.hljs, .line-nums {
+        font-size: 9px;
+        line-height: 1.40;
+      }
+      th, td {
+        padding: 4.5px 8px;
+        font-size: 11.5px;
+      }
+      .glossary-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="doc">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="kicker">Thermal Chamber Digital Twin — Software &amp; Mathematical Defense Guide</div>
+    <h1>دليل الفهم الشامل للسوفتوير والمعادلات (من الصفر حتى مستوى المناقشة)</h1>
+    <p>
+      هذا المرجع مكتوب ليقرأه أي طالب — حتى بدون أي خبرة برمجية مسبقة — ويفهم بدقة:
+      <strong>أين يقع الفيزيكال تون (Physical Plant)؟ أين يقع الديجتال تون (Digital Twin)؟</strong>
+      مع عرض <strong>الكود الحقيقي بأرقام أسطره الدقيقة</strong>، وشرح كل معادلة بـ MathJax، وتوضيح تأثير كل سطر على الصندوق الحراري.
+    </p>
+    <div class="hero-stats">
+      <div class="stat-card"><span class="lbl">سرعة حلقة التحكم</span><span class="val">Ts = 0.1 s (10 Hz)</span></div>
+      <div class="stat-card"><span class="lbl">زمن التأخير الحراري</span><span class="val">theta_s = 2.0 s</span></div>
+      <div class="stat-card"><span class="lbl">متجه الحالة المقدّر</span><span class="val">x = [T_h, T_a, d]^T</span></div>
+      <div class="stat-card"><span class="lbl">سقف الحماية الحرارية</span><span class="val">T_max = 85.0 °C</span></div>
+    </div>
+  </div>
+
+  <!-- TABLE OF CONTENTS -->
+  <div class="chapter" style="padding: 18px 24px;">
+    <div class="chapter-head" style="margin-bottom: 12px; padding-bottom: 8px;">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num" style="background: #1d4ed8;">#</span>
+        <h2>فهرس الدليل — خريطة الفهم السريعة</h2>
+      </div>
+      <span class="file-pill">9 Chapters</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 13.5px;">
+      <div class="g-item"><strong>0. قاموس المبتدئ</strong>شرح PWM، الهدف، المتجه، المراقب، والانحراف بدون تعقيد.</div>
+      <div class="g-item"><strong>1. الفيزيكال vs الديجتال تون</strong>أين يقع كل منهما بالكود وكيف يتصلان بمفتاح واحد.</div>
+      <div class="g-item"><strong>2. معادلات الفيزياء والمصفوفات</strong>اشتقاق $A, B, C, D$ ومقارنتها بتكامل <code>RK4</code> اللاخطي.</div>
+      <div class="g-item"><strong>3. التقطيع ZOH والتأخير</strong>تقطيع <code>0.1s</code>، قابلية الملاحظة، وطابور الـ <code>deque</code>.</div>
+      <div class="g-item"><strong>4. المراقب وبوابة <code>is_fresh</code></strong>تقدير $\hat{T}_h, \hat{d}$ واستقرار المراقب متعدد المعدلات.</div>
+      <div class="g-item"><strong>5. المتحكمات الثلاثة والتنبؤ</strong><code>PLAIN_PID</code>، التنبؤ 18ث، <code>STATE_FEEDBACK</code>، و <code>Bumpless</code>.</div>
+      <div class="g-item"><strong>6. التعريف التلقائي <code>sys_id</code></strong>كيف استخرجنا الثوابت وضبطنا <code>IMC PID</code> و $3.5\sigma$.</div>
+      <div class="g-item"><strong>7. كشف الأعطال والحماية</strong>فصل الحساس، تجمده، فتح الباب، والوضع الافتراضي الآمن.</div>
+      <div class="g-item"><strong>8. الزمن الحقيقي والأردوينو</strong>حلقة <code>100ms</code>، تفريغ السيريال، وكود الأردوينو المقابل.</div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 0: DICTIONARY FOR COMPLETE BEGINNERS -->
+  <div class="chapter">
+    <div class="chapter-head">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num">0</span>
+        <h2>قاموس سريع للمبتدئ: مصطلحات ضرورية قبل ما تقرأ أي سطر كود</h2>
+      </div>
+      <span class="file-pill">Zero-Background Primer</span>
+    </div>
+
+    <p>إذا لم تتعامل سابقاً مع أنظمة التحكم أو بايثون، هذه 6 كلمات إذا فهمتها الآن سيصبح كل الكود في الصفحات القادمة سهلاً جداً:</p>
+
+    <div class="glossary-grid">
+      <div class="g-item">
+        <strong>1. ما هو <code>PWM</code>؟ (من 0 إلى 255)</strong>
+        رقم صحيح يرسله الكومبيوتر إلى الأردوينو للتحكم بقوة المصابيح (أو المروحة). الرقم <code>0</code> يعني مطفأ تماماً (0%)، <code>128</code> يعني نصف الطاقة (50%)، و <code>255</code> يعني أقصى طاقة كاملة (100%).
+      </div>
+      <div class="g-item">
+        <strong>2. ما هو <code>Setpoint</code> (ونرمز له $r$)؟</strong>
+        درجة الحرارة التي يطلبها المستخدم من الواجهة (مثلاً: نريد تثبيت الصندوق عند <code>55.0 °C</code>).
+      </div>
+      <div class="g-item">
+        <strong>3. ما هو الـ <code>State Vector</code> ($x = [T_h, T_a, d]^T$)؟</strong>
+        "حالة الصندوق الآن" ملخصة في 3 أرقام: حرارة المصباح الداخلية $T_h$، حرارة الهواء $T_a$، وأي تسرب أو حرارة إضافية غير متوقعة $d$ بالواط.
+      </div>
+      <div class="g-item">
+        <strong>4. ما هو <code>Observer</code> (المراقب)؟</strong>
+        برنامج يحسب الأرقام التي لا نملك حساساً لها! الحساس عندنا يقيس حرارة الهواء $T_a$ فقط، والمراقب يستنتج من حركة الحرارة كم هي حرارة المصباح الداخلية $\hat{T}_h$ وهل هناك تسرب حرارة $\hat{d}$ (نضع فوق الرمز قبعة $\hat{x}$ لتعني "تقدير محسوب").
+      </div>
+      <div class="g-item">
+        <strong>5. ما هي <code>Deviation Coordinates</code> ($\tilde{x}$)?</strong>
+        بدل أن نحسب الحرارة من الصفر المئوي، نطرح حرارة الغرفة ($T_{\text{amb}} = 25^\circ\text{C}$) من كل قراءة. مثلاً إذا حرارة الهواء $30^\circ\text{C}$ نقول إن الزيادة هي $30 - 25 = 5^\circ\text{C}$. هذا يجعل المعادلات خطية نظيفة بلا ثوابت مزعجة.
+      </div>
+      <div class="g-item">
+        <strong>6. ما هو <code>Overshoot</code> و <code>Residual</code>؟</strong>
+        <strong>Overshoot:</strong> عندما تطلب $55^\circ\text{C}$ فتصعد الحرارة بالغلط إلى $57.2^\circ\text{C}$ ثم تنزل.
+        <br/><strong>Residual:</strong> الفرق بين القراءة الحقيقية وتوقع التوأم الرقمي $|y - \hat{y}|$. إذا كبر هذا الفرق فجأة نعرف أن الحساس عطلان!
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 1: PHYSICAL VS DIGITAL TWIN -->
+  <div class="chapter">
+    <div class="chapter-head">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num">1</span>
+        <h2>أين يقع "الفيزيكال تون" وأين يقع "الديجتال تون" في المشروع؟</h2>
+      </div>
+      <span class="file-pill">app.py • contracts.py • mock_plant.py • twin_engine.py</span>
+    </div>
+
+    <div class="callout c-simple">
+      <div class="callout-title">الفكرة ببساطة</div>
+      المشروع مقسوم إلى نصفين يتكلمان مع بعضهما كل <code>0.1 ثانية</code>:
+      <ul>
+        <li><strong>النصف الأول — الجانب الفيزيائي (Physical Plant):</strong> مهمته الوحيدة أن يعطينا قراءة حرارة الهواء، وينفذ أمر الكهرباء (PWM) الذي نرسله له. هذا النصف له شكلان في مشروعنا:
+          <ul>
+            <li>إذا وصلت الأردوينو الحقيقي (<code>use_real_hardware = true</code>): الجانب الفيزيائي هو <strong>الصندوق الحقيقي + الأردوينو (<code>thermal_chamber.ino</code>)</strong>، ويتكلم معه بايثون عبر كلاس <code>SerialPlantIO</code> في <code>hardware_io.py</code>.</li>
+            <li>إذا اشتغلت بدون هاردوير (<code>use_real_hardware = false</code>): صنعنا صندوقاً محاكياً اسمه <code>MockThermalChamber</code> في <code>mock_plant.py</code> يتصرف مثل الصندوق الحقيقي تماماً (يسخن ويبرد، يشوّش القراءة، ويأخرها).</li>
+          </ul>
+        </li>
+        <li><strong>النصف الثاني — التوأم الرقمي (Digital Twin):</strong> هو العقل الذكي الموجود في كلاس <code>DigitalTwinEngine</code> داخل ملف <code>twin_engine.py</code>. يراقب الصندوق، يقدّر الأشياء المخفية ($\hat{T}_h, \hat{d}$)، يتنبأ بالمستقبل 18 ثانية، يختار الـ PWM الصحيح، ويكشف الأعطال!</li>
+      </ul>
+    </div>
+
+    <!-- DIAGRAM 1: PHYSICAL VS DIGITAL TWIN (Native HTML/CSS, zero SVG text reversal) -->
+    <div class="diagram-box">
+      <div class="arch-grid">
+        <div class="arch-col-phys">
+          <div class="arch-title" style="color: #1e3a8a;">الجانب الفيزيائي (Physical Side)</div>
+          <div class="arch-sub" style="color: #1d4ed8;">ChamberPlantProtocol (contracts.py:145)</div>
+          <div class="arch-card" style="border-color: #93c5fd;">
+            <strong>الحالة A: الصندوق الحقيقي</strong><br/>
+            <code>SerialPlantIO</code> (<code>hardware_io.py:49</code>)<br/>
+            <code>Arduino + thermal_chamber.ino</code><br/>
+            <span style="color: #475569; font-size: 11.5px;">اتصال USB بسرعة 115200 baud</span>
+          </div>
+          <div class="arch-card" style="border-color: #93c5fd;">
+            <strong>الحالة B: الصندوق المحاكي (Mock)</strong><br/>
+            <code>MockThermalChamber</code> (<code>mock_plant.py:41</code>)<br/>
+            <span style="color: #475569; font-size: 11.5px;">تكامل RK4 لاخطي + تشويش + تكميم 0.25°C + حقن أعطال</span>
+          </div>
+        </div>
+
+        <div class="arch-arrows">
+          <div class="arrow-pill" style="background: #dbeafe; color: #1e3a8a; border: 1px solid #93c5fd;">
+            <span style="direction: ltr; display: block; font-family: 'JetBrains Mono', monospace; font-size: 10.8px;">&lt;temp_c&gt;,&lt;is_fresh&gt;</span>
+            ◀ يرسل الحرارة كل 0.1s
+          </div>
+          <div class="arrow-pill" style="background: #dcfce7; color: #14532d; border: 1px solid #86efac;">
+            <span style="direction: ltr; display: block; font-family: 'JetBrains Mono', monospace; font-size: 10.8px;">&lt;heater&gt;,&lt;fan&gt;</span>
+            يرسل PWM (0..255) ▶
+          </div>
+        </div>
+
+        <div class="arch-col-twin">
+          <div class="arch-title" style="color: #14532d;">التوأم الرقمي (Digital Twin Engine)</div>
+          <div class="arch-sub" style="color: #15803d;">DigitalTwinEngine (twin_engine.py:276)</div>
+          <div class="twin-2x2">
+            <div class="arch-card" style="border-color: #86efac;">
+              <strong>1. بوابة الأعطال</strong><br/>
+              <span style="font-size: 11.5px; color: #475569;">كشف الانقطاع والتجمد والحرارة 85°C + </span>
+              <span style="font-size: 11.5px; color: #b91c1c; font-weight: 700;">الحساس الافتراضي</span>
+            </div>
+            <div class="arch-card" style="border-color: #86efac;">
+              <strong>2. المراقب (Luenberger)</strong><br/>
+              <span style="font-size: 11.5px; color: #475569;">يقدّر حرارة المصباح $\hat{T}_h$ والتسرب بالواط $\hat{d}$</span>
+            </div>
+            <div class="arch-card" style="border-color: #86efac;">
+              <strong>3. التنبؤ (18s FOPDT)</strong><br/>
+              <span style="font-size: 11.5px; color: #475569;">يتنبأ بـ 18 ثانية قادمة ويخفض $r_{\text{adj}}$ لمنع الطفرة</span>
+            </div>
+            <div class="arch-card" style="border-color: #86efac;">
+              <strong>4. المتحكمات</strong><br/>
+              <span style="font-size: 11px; font-family: 'JetBrains Mono', monospace;">PLAIN_PID / PREDICTIVE / STATE_FEEDBACK</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">contracts.py : lines 145-162</span>
+        <span class="desc">العقد البرمجي الموحّد الذي يجبر الحقيقي والمحاكي على نفس الشكل</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="145"></div>
+        <pre><code class="language-python">class ChamberPlantProtocol(Protocol):
+    """Unified plant abstraction implemented by MockThermalChamber and SerialPlantIO."""
+
+    def read_sensor(self) -> SensorPacket:
+        """Return the latest sensor packet (flushing any stale buffered lines)."""
+        ...
+
+    def write_actuators(self, cmd: ActuatorCommand) -> None:
+        """Send heater and fan PWM commands to the plant."""
+        ...
+
+    def get_sync_health(self) -> SyncHealthStats:
+        """Return current link synchronization health metrics."""
+        ...
+
+    def close(self) -> None:
+        """Release any hardware or socket resources."""
+        ...</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">app.py : lines 989-995</span>
+        <span class="desc">هنا يختار البرنامج الفيزيكال (حقيقي أم محاكي) ويربطه بالديجتال تون</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="989"></div>
+        <pre><code class="language-python">    plant: ChamberPlantProtocol = (
+        SerialPlantIO(cfg, port_override=port_override)
+        if cfg["use_real_hardware"]
+        else MockThermalChamber(cfg)
+    )
+    engine = DigitalTwinEngine(cfg)
+    loop = RealTimeControlLoop(plant=plant, engine=engine, config=cfg)</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح هذا الربط سطراً بسطر:</div>
+      <div class="walk-item"><div class="walk-lines">145 - 162</div><div>في <code>contracts.py</code> حددنا "عقداً" (Protocol) يضمن أن أي صندوق — سواء حقيقي أو وهمي — يمتلك 4 دوال فقط: قراءة الحساس <code>read_sensor</code>، كتابة أوامر الكهرباء <code>write_actuators</code>، صحة الاتصال <code>get_sync_health</code>، والإغلاق <code>close</code>.</div></div>
+      <div class="walk-item"><div class="walk-lines">989 - 993</div><div>في <code>app.py</code> نفحص قيمة <code>use_real_hardware</code> الموجودة في <code>config.json</code>. إذا كانت <code>true</code> نفتح السيريال (<code>SerialPlantIO</code>)، وإذا كانت <code>false</code> نشغل المحاكي (<code>MockThermalChamber</code>).</div></div>
+      <div class="walk-item"><div class="walk-lines">994 - 995</div><div>نبني <code>engine = DigitalTwinEngine(cfg)</code> (التوأم الرقمي)، ثم نسلم الاثنين إلى <code>RealTimeControlLoop</code> ليشغلهما في حلقة زمنية دقيقة كل <code>0.1 ثانية</code>.</div></div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 2: PHYSICS & CONTINUOUS MATRICES -->
+  <div class="chapter">
+    <div class="chapter-head">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num">2</span>
+        <h2>معادلات الفيزياء المستمرة وبناء المصفوفات <code>(A, B, C, D)</code></h2>
+      </div>
+      <span class="file-pill">twin_engine.py:67-98 &bull; mock_plant.py:169-196</span>
+    </div>
+
+    <div class="callout c-simple">
+      <div class="callout-title">الفكرة ببساطة: لماذا معادلتان للحرارة وليست واحدة؟</div>
+      عندما تشغل مصباحاً داخل صندوق، المصباح نفسه يسخن أولاً (حرارة <strong>$T_h$</strong>)، ثم ينقل الحرارة تدريجياً إلى هواء الصندوق (حرارة <strong>$T_a$</strong>)، والهواء يفقد جزءاً من حرارته عبر الجدران إلى الغرفة بالخارج (حرارة <strong>$T_{\text{amb}} = 25^\circ\text{C}$</strong>).
+      <br/>لهذا عندنا معادلتان لحفظ الطاقة + معادلة ثالثة افتراضية للاضطراب <strong>$d$</strong> (مثل فتح الباب).
+    </div>
+
+    <!-- DIAGRAM 2: THERMAL PHYSICS (Native HTML/CSS) -->
+    <div class="diagram-box">
+      <div class="phys-flow">
+        <div class="p-node" style="background: #fff7ed; border: 2px solid #ea580c;">
+          <div class="p-node-title" style="color: #9a3412;">طاقة المصابيح</div>
+          <code>kappa_h * u_h(t-θ)</code>
+        </div>
+        <div class="p-arrow" style="color: #ea580c;">&#8594;</div>
+        <div class="p-node" style="background: #fef2f2; border: 2px solid #b91c1c;">
+          <div class="p-node-title" style="color: #991b1b;">قلب المصابيح</div>
+          <strong>T_h (C_h = 6 J/K)</strong><br/>
+          <span style="direction: rtl; display: inline-block; color: #b91c1c; font-size: 11px;">مخفي — يقدره المراقب</span>
+        </div>
+        <div class="p-arrow">&#8594;<span>G_ha(T_h-T_a)</span></div>
+        <div class="p-node" style="background: #eff6ff; border: 2px solid #1d4ed8;">
+          <div class="p-node-title" style="color: #1e3a8a;">هواء الصندوق</div>
+          <strong>T_a (C_a = 25 J/K)</strong><br/>
+          <span style="direction: rtl; display: inline-block; color: #15803d; font-weight: 700; font-size: 11px;">يقيسه الحساس (y = T_a)</span>
+        </div>
+        <div class="p-arrow">&#8594;<span>G_a(T_a-T_amb)</span></div>
+        <div class="p-node" style="background: #f1f5f9; border: 2px solid #64748b;">
+          <div class="p-node-title" style="color: #334155;">الجو الخارجي</div>
+          <strong>T_amb = 25°C</strong>
+        </div>
+      </div>
+      <div style="text-align: center; margin-top: 8px; font-size: 12px; font-weight: 700; color: #6d28d9;">
+        &#8593; يدخل إلى هواء الصندوق اضطراب خارجي <code>d</code> (بالواط): مثل فتح الباب (<code>-10 W</code>) أو شرارة حرارة (<code>+40 W</code>)
+      </div>
+    </div>
+
+    <div class="math-card">
+      <div class="math-label"><span>معادلات توازن الطاقة الفيزيائية</span><span>Energy-Balance ODEs</span></div>
+      <div class="math-body">
+        $$C_h \frac{dT_h}{dt} = -G_{ha}(T_h - T_a) + \kappa_h\,u_h(t-\theta)$$
+        $$C_a \frac{dT_a}{dt} = G_{ha}(T_h - T_a) - \big(G_{a0} + \kappa_f\,u_f(t-\theta)\big)(T_a - T_{\text{amb}}) + d(t), \qquad \frac{dd}{dt} = 0$$
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 15%;">الرمز</th>
+          <th style="width: 24%;">اسمه في <code>config.json</code></th>
+          <th style="width: 13%;">قيمته</th>
+          <th style="width: 48%;">ماذا يعني بالعامية؟</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>$C_h,\; C_a$</td><td><code>c_h_j_per_k</code>, <code>c_a_j_per_k</code></td><td><code>6.0</code>, <code>25.0</code></td><td>كمية الحرارة اللازمة لرفع درجة حرارة المصابيح ($C_h$) والهواء ($C_a$) درجة واحدة. الهواء يحتاج 4 أضعاف طاقة المصباح لذا يتأخر!</td></tr>
+        <tr><td>$G_{ha},\; G_{a0}$</td><td><code>g_ha_w_per_k</code>, <code>g_a0_w_per_k</code></td><td><code>1.8</code>, <code>1.0</code></td><td>كم واط يتدفق لكل درجة فرق: من المصباح للهواء ($G_{ha}$) ومن الهواء للخارج ($G_{a0}$).</td></tr>
+        <tr><td>$\kappa_h$</td><td><code>kappa_h_w_per_pwm</code></td><td><code>0.3</code></td><td>قدرة المصابيح لكل خطوة PWM واحدة (عند 255 يعطي $\approx 76.5\text{ W}$).</td></tr>
+        <tr><td>$\kappa_f$</td><td><code>kappa_f_w_per_k_pwm</code></td><td><code>0.01</code></td><td>زيادة تسريب الهواء البارد كلما زادت سرعة المروحة <code>u_f</code>.</td></tr>
+        <tr><td>$b_f$</td><td>محسوبة داخل الكود</td><td>$\approx 0.01$</td><td>النسخة الخطية لتأثير المروحة حول نقطة التشغيل $T_{a,\text{nom}} = 50^\circ\text{C}$: $b_f = \frac{\kappa_f (T_{a,\text{nom}} - T_{\text{amb}})}{C_a}$.</td></tr>
+      </tbody>
+    </table>
+
+    <div class="math-card">
+      <div class="math-label"><span>تحويل المعادلات إلى صيغة المصفوفات الخطية $\dot{\tilde{x}} = A\tilde{x} + Bu$</span><span>Linear State-Space Form</span></div>
+      <div class="math-body">
+        $$\tilde{x} = \begin{bmatrix} T_h - T_{\text{amb}} \\ T_a - T_{\text{amb}} \\ d \end{bmatrix}, \qquad
+        A = \begin{bmatrix}
+        -\dfrac{G_{ha}}{C_h} & \dfrac{G_{ha}}{C_h} & 0 \\[9pt]
+        \dfrac{G_{ha}}{C_a} & -\dfrac{G_{ha} + G_{a,\text{nom}}}{C_a} & \dfrac{1}{C_a} \\[9pt]
+        0 & 0 & 0
+        \end{bmatrix}$$
+        $$B = \begin{bmatrix}
+        \dfrac{\kappa_h}{C_h} & 0 \\[9pt]
+        0 & -b_f \\[9pt]
+        0 & 0
+        \end{bmatrix}, \qquad
+        C = \begin{bmatrix} 0 & 1 & 0 \end{bmatrix}, \qquad
+        D = \begin{bmatrix} 0 & 0 \end{bmatrix}$$
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 67-98</span>
+        <span class="desc">بناء المصفوفات (A, B, C, D) داخل دالة build_continuous_matrices()</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="67"></div>
+        <pre><code class="language-python">    c_h = float(plant_cfg["c_h_j_per_k"])
+    c_a = float(plant_cfg["c_a_j_per_k"])
+    g_ha = float(plant_cfg["g_ha_w_per_k"])
+    g_a0 = float(plant_cfg["g_a0_w_per_k"])
+    kappa_h = float(plant_cfg["kappa_h_w_per_pwm"])
+    kappa_f = float(plant_cfg["kappa_f_w_per_k_pwm"])
+    t_amb = float(plant_cfg["t_amb_c"])
+    t_a_nom = float(plant_cfg["t_a_nom_c"])
+    u_f_nom = float(plant_cfg["u_f_nom_pwm"])
+
+    g_a_nom = g_a0 + kappa_f * u_f_nom
+    b_f = kappa_f * (t_a_nom - t_amb) / c_a
+
+    a_mat = np.array(
+        [
+            [-g_ha / c_h, g_ha / c_h, 0.0],
+            [g_ha / c_a, -(g_ha + g_a_nom) / c_a, 1.0 / c_a],
+            [0.0, 0.0, 0.0],
+        ],
+        dtype=np.float64,
+    )
+    b_mat = np.array(
+        [
+            [kappa_h / c_h, 0.0],
+            [0.0, -b_f],
+            [0.0, 0.0],
+        ],
+        dtype=np.float64,
+    )
+    c_mat = np.array([[0.0, 1.0, 0.0]], dtype=np.float64)
+    d_mat = np.array([[0.0, 0.0]], dtype=np.float64)
+    return a_mat, b_mat, c_mat, d_mat</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح هذا الكود سطراً بسطر:</div>
+      <div class="walk-item"><div class="walk-lines">67 - 75</div><div>يقرأ جميع الخصائص الحرارية من ملف <code>config.json</code> ليضمن أن لا نضع أي أرقام مخفية بالكود.</div></div>
+      <div class="walk-item"><div class="walk-lines">77 - 78</div><div>يحسب الفقد الحراري حول نقطة التوازن <code>g_a_nom</code> ومعامل التبريد الخطي للمروحة <code>b_f</code>.</div></div>
+      <div class="walk-item"><div class="walk-lines">80 - 87</div><div>يبني مصفوفة <code>A</code>: الصف الأول يحكم تغير حرارة المصباح، الصف الثاني يحكم تغير حرارة الهواء + تأثير الاضطراب <code>1/c_a</code>، الصف الثالث أصفار (<code>dd/dt = 0</code>) حتى يعامل المراقب <code>d</code> كحالة بطيئة يصححها عند كل قياس.</div></div>
+      <div class="walk-item"><div class="walk-lines">88 - 95</div><div>يبني مصفوفة <code>B</code>: العمود الأول هو تأثير المصابيح (<code>+kappa_h / c_h</code> على المصباح)، والعمود الثاني هو تأثير المروحة (<code>-b_f</code> بالسالب على الهواء لأنها تبرّده).</div></div>
+      <div class="walk-item"><div class="walk-lines">96</div><div>المصفوفة <code>C = [0, 1, 0]</code> تعني أن مخرج النظام المقاس هو العنصر رقم 1 فقط أي <code>T_a</code>.</div></div>
+    </div>
+
+    <h3>مقارنة مع الفيزيكال موك (كيف يحاكي <code>mock_plant.py</code> الواقع غير الخطي؟)</h3>
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">mock_plant.py : lines 169-196</span>
+        <span class="desc">حل المعادلات التفاضلية غير الخطية في المحاكي بـ 10 خطوات RK4</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="169"></div>
+        <pre><code class="language-python">        g_amb = self._g_a0 + self._kappa_f * (max(0.0, u_f_del) ** self._fan_exponent)
+        q_heater = self._kappa_h * u_h_del
+        inv_ch = 1.0 / self._c_h
+        inv_ca = 1.0 / self._c_a
+        g_ha = self._g_ha
+        t_amb = self._t_amb_actual_c
+        d_ext = self._d_ext
+
+        def derivatives(th: float, ta: float) -> tuple[float, float]:
+            q_ha = g_ha * (th - ta)
+            dth = (-q_ha + q_heater) * inv_ch
+            dta = (q_ha - g_amb * (ta - t_amb) + d_ext) * inv_ca
+            return dth, dta
+
+        h = dt_s / float(_RK4_SUBSTEPS)
+        th = self._t_h
+        ta = self._t_a
+
+        for _ in range(_RK4_SUBSTEPS):
+            k1_h, k1_a = derivatives(th, ta)
+            k2_h, k2_a = derivatives(th + 0.5 * h * k1_h, ta + 0.5 * h * k1_a)
+            k3_h, k3_a = derivatives(th + 0.5 * h * k2_h, ta + 0.5 * h * k2_a)
+            k4_h, k4_a = derivatives(th + h * k3_h, ta + h * k3_a)
+            th += (h / 6.0) * (k1_h + 2.0 * k2_h + 2.0 * k3_h + k4_h)
+            ta += (h / 6.0) * (k1_a + 2.0 * k2_a + 2.0 * k3_a + k4_a)
+
+        self._t_h = th
+        self._t_a = ta</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح كود المحاكي الفيزيائي سطراً بسطر:</div>
+      <div class="walk-item"><div class="walk-lines">169 - 170</div><div>هنا نرى المعادلة الحقيقية غير الخطية: المروحة مرفوعة لأس <code>_fan_exponent</code> (مثلاً <code>1.15</code> عند تفعيل عدم التطابق) ثم في السطر <code>180</code> تُضرب في الفرق الفعلي <code>(ta - t_amb)</code> وليس عند <code>50°C</code> فقط!</div></div>
+      <div class="walk-item"><div class="walk-lines">183 - 193</div><div>نقسم كل عُشر ثانية (<code>0.1 s</code>) إلى 10 أجزاء صغيرة (<code>0.01 s</code>) ونحسب ميل الحرارة 4 مرات في كل جزء (طريقة Runge-Kutta من الرتبة الرابعة) حتى تكون حركة الصندوق المحاكي مطابقة تماماً للواقع الفيزيائي.</div></div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 3: ZOH, DELAY BUFFER, OBSERVABILITY -->
+  <div class="chapter">
+    <div class="chapter-head">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num">3</span>
+        <h2>التحويل الرقمي (ZOH)، طابور التأخير الزمني، وقابلية الملاحظة</h2>
+      </div>
+      <span class="file-pill">twin_engine.py:129-163 &amp; 343-347</span>
+    </div>
+
+    <div class="callout c-simple">
+      <div class="callout-title">الفكرة ببساطة</div>
+      <ol>
+        <li><strong>التقطيع (Discretization):</strong> الكومبيوتر يشتغل بنبضات متقطعة كل <code>0.1 ثانية</code>. دالة <code>discretize_zoh</code> تحوّل معادلات الفيزياء المستمرة إلى مصفوفات رقمية $A_d, B_d$ تعطينا الحالة بعد <code>0.1 ثانية</code> بالضبط!</li>
+        <li><strong>قابلية الملاحظة (Observability):</strong> لو لدينا غرفة وفيها نافذة واحدة فقط، هل نستطيع معرفة ماذا يحدث في كل الغرفة؟ دالة <code>check_observability</code> تفحص رياضياً أن <code>rank == 3</code> لتضمن أن مراقبتنا لـ <code>T_a</code> وحدها تكفي لحساب <code>T_h</code> و <code>d</code> بلا غموض.</li>
+        <li><strong>مخزن التأخير (<code>_delay_buf</code>):</strong> الحرارة تأخذ <code>2.0 ثانية</code> (أي <code>20</code> خطوة) لتصل من المصباح للحساس. بدل أن نزيد المصفوفات من $3 \times 3$ إلى $23 \times 23$ وتتعقد الحسابات وتنضرب الضوضاء، وضعنا التأخير في طابور خارجي <code>deque</code> بطول 20.</li>
+      </ol>
+    </div>
+
+    <div class="math-card">
+      <div class="math-label"><span>التحويل المتقطع (ZOH) ومصفوفة قابلية الملاحظة</span><span>Discrete ZOH &amp; Kalman Observability</span></div>
+      <div class="math-body">
+        $$\tilde{x}[k+1] = A_d\,\tilde{x}[k] + B_d\,u_{\text{delayed}}[k], \qquad
+        \mathcal{O} = \begin{bmatrix} C_d \\ C_d A_d \\ C_d A_d^2 \end{bmatrix} \in \mathbb{R}^{3\times 3}, \quad \operatorname{rank}(\mathcal{O}) = 3$$
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 129-135</span>
+        <span class="desc">التقطيع الدقيق بطريقة Zero-Order Hold</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="129"></div>
+        <pre><code class="language-python">    ad, bd, cd, dd, _ = signal.cont2discrete((a_mat, b_mat, c_mat, d_mat), ts_s, method="zoh")
+    return (
+        np.asarray(ad, dtype=np.float64),
+        np.asarray(bd, dtype=np.float64),
+        np.asarray(cd, dtype=np.float64),
+        np.asarray(dd, dtype=np.float64),
+    )</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 156-163</span>
+        <span class="desc">اختبار قابلية الملاحظة لضمان إمكانية تقدير T_h و d</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="156"></div>
+        <pre><code class="language-python">    obsv = np.vstack([cd, cd @ ad, cd @ ad @ ad])
+    rank = int(np.linalg.matrix_rank(obsv))
+    cond = float(np.linalg.cond(obsv))
+    if rank != 3:
+        raise RuntimeError(
+            f"Augmented discrete system is not fully observable: rank={rank} != 3 (cond={cond:.3e})"
+        )
+    return rank, cond, obsv</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 343-347</span>
+        <span class="desc">تهيئة طابور التأخير الخارجي (20 خطوة = 2.0 ثانية)</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="343"></div>
+        <pre><code class="language-python">        self._delay_steps: int = int(round(self._theta_s / self._ts))
+        self._delay_buf: collections.deque[tuple[float, float]] = collections.deque(
+            [(0.0, 0.0)] * self._delay_steps,
+            maxlen=max(1, self._delay_steps),
+        )</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح التأثير:</div>
+      <div class="walk-item"><div class="walk-lines">129</div><div>تستعمل دالة <code>scipy.signal.cont2discrete(..., method="zoh")</code> لحساب الأس المصفوفي $A_d = e^{AT_s}$؛ فتصبح المعادلة دقيقة 100% عند خطوات <code>0.1 s</code>.</div></div>
+      <div class="walk-item"><div class="walk-lines">156 - 163</div><div>تجمع صفوف $C_d, C_d A_d, C_d A_d^2$ في مصفوفة $3 \times 3$ وتتحقق أن رتبتها <code>rank == 3</code>. (مع ثوابتنا تعطي رقم تكيّف <code>cond &approx; 4.03 &times; 10^4</code>).</div></div>
+      <div class="walk-item"><div class="walk-lines">343 - 347</div><div>الطابور <code>deque</code> يبدأ بـ 20 صفراً <code>(0.0, 0.0)</code>؛ في كل خطوة نأخذ أقدم قيمة من اليسار (<code>_delay_buf[0]</code>) ونضيف الأمر الجديد من اليمين، فيصل أثر الكهرباء إلى معادلة التوأم بعد <code>2.0 ثانية</code> بالضبط!</div></div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 4: LUENBERGER OBSERVER -->
+  <div class="chapter">
+    <div class="chapter-head">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num">4</span>
+        <h2>مراقب لومبيرغر (Luenberger Observer) وبوابة <code>is_fresh</code></h2>
+      </div>
+      <span class="file-pill">twin_engine.py:191-206 &amp; 1072-1078</span>
+    </div>
+
+    <div class="callout c-simple">
+      <div class="callout-title">الفكرة ببساطة: شلون يصحح التوأم الرقمي تخمينه؟</div>
+      التوأم الرقمي يحاول يتوقع حرارة الصندوق في الخطوة القادمة، لكن ممكن يكون في الغرفة تيار هواء أو فتح أحدهم الباب فتختلف القراءة الحقيقية عن التوقع!
+      هنا يشتغل <strong>المراقب</strong> بخطوتين:
+      <ol>
+        <li><strong>التوقع (Prediction):</strong> يحسب التوأم الرقمي الحرارة المتوقعة بعد <code>0.1 s</code> باستخدام مصفوفات الفيزياء.</li>
+        <li><strong>التصحيح (Innovation):</strong> إذا جاءت قراءة <strong>جديدة وطازجة</strong> (<code>is_fresh == 1</code>)، يطرح التوقع من الحقيقة، ويضرب الفرق في كسب التصحيح <strong>$L$</strong> ليعدّل تقدير حرارة المصباح $\hat{T}_h$ ويحدث قيمة التسرب $\hat{d}$ فوراً! أما إذا كانت القراءة مكررة أثناء انشغال الحساس بالتحويل (<code>is_fresh == 0</code>)، فيكتفي بالتوقع ولا يصحح بـ $L$.</li>
+      </ol>
+    </div>
+
+    <div class="math-card">
+      <div class="math-label"><span>حساب الكسب L وفحص الاستقرار المزدوج (Single-Rate &amp; Multi-Rate)</span><span>Luenberger Design &amp; Update</span></div>
+      <div class="math-body">
+        $$z_i = e^{p_i T_s}, \quad p_{\text{obs}} = [-0.85,\; -1.2,\; -1.6]\text{ rad/s}, \quad \operatorname{eig}(A_d - L C_d) = \{z_1, z_2, z_3\}$$
+        $$\hat{x}[k+1] = A_d\hat{x}[k] + B_d u_{\text{del}}[k] + \underbrace{\mathbf{1}_{\{\text{fresh}=1\}}\cdot L\big(\tilde{y}[k] - C_d\hat{x}[k]\big)}_{\text{active only when new valid sample arrives}}$$
+      </div>
+      <div style="text-align: center; font-size: 12.5px; color: #475569; margin-top: 4px;">
+        <strong>ملاحظة:</strong> حد التصحيح $L(\tilde{y}[k] - C_d\hat{x}[k])$ يُشغَّل فقط عند وصول قراءة جديدة صالحة (<code>is_fresh = 1</code>).
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 191-206</span>
+        <span class="desc">حساب كسب المراقب L والتحقق من استقرار نظام الخطأ</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="191"></div>
+        <pre><code class="language-python">    z_poles = np.exp(poles_rad_s * ts_s)
+    placed = signal.place_poles(ad.T, cd.T, z_poles)
+    l_gain = np.asarray(placed.gain_matrix.T, dtype=np.float64)
+
+    a_err = ad - l_gain @ cd
+    obs_eigs = np.linalg.eigvals(a_err)
+    obs_eigs_multirate = np.linalg.eigvals(ad @ a_err)
+
+    max_single = float(np.max(np.abs(obs_eigs)))
+    max_multi = float(np.max(np.abs(obs_eigs_multirate)))
+    if max_single >= 1.0 or max_multi >= 1.0:
+        raise RuntimeError(
+            f"Observer gain L failed Schur stability check: "
+            f"max|eig(Ad-LCd)|={max_single:.6f}, max|eig(Ad(Ad-LCd))|={max_multi:.6f}"
+        )
+    return l_gain, obs_eigs, obs_eigs_multirate</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 1072-1078</span>
+        <span class="desc">تنفيذ التحديث متعدد المعدلات داخل دالة step()</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="1072"></div>
+        <pre><code class="language-python">        # 8. Multi-rate Luenberger observer update (prediction + gated innovation)
+        x_next_dev = self._Ad @ self._x_hat_dev + self._Bd @ u_delayed
+        if link_connected and is_fresh == 1 and (not self._virtual_mode_active) and packet_phys_valid:
+            y_dev = y_meas_c - self._t_amb
+            innov = y_dev - float((self._Cd @ self._x_hat_dev)[0])
+            x_next_dev = x_next_dev + self._L[:, 0] * innov
+        self._x_hat_dev = x_next_dev</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح هذا الكود سطراً بسطر:</div>
+      <div class="walk-item"><div class="walk-lines">191 - 193</div><div>نختار 3 أقطاب سالبة سريعة (<code>[-0.85, -1.2, -1.6]</code>) ونحولها للمستوى الرقمي $z = e^{p T_s}$، ثم نجد الكسب <code>L</code> بتحويل المسألة إلى أزواج منقولة <code>(Ad.T, Cd.T)</code>.</div></div>
+      <div class="walk-item"><div class="walk-lines">195 - 201</div><div><strong>سؤال مهم للدكتور:</strong> لماذا نفحص <code>ad @ a_err</code>؟ لأن الحساس يعطي قراءة كل <code>200 ms</code> بينما الحلقة تدور كل <code>100 ms</code>؛ يعني خطوة تصحيح (تُضرب في <code>a_err</code>) تليها خطوة بدون تصحيح (تُضرب في <code>ad</code>). فإذا كانت القيم الذاتية لحاصل الضرب أصغر من 1، نضمن 100% أن المراقب مستقر رياضياً!</div></div>
+      <div class="walk-item"><div class="walk-lines">1073 - 1077</div><div>في السطر <code>1073</code> نحسب التوقع دائماً. وفي السطر <code>1074</code> نسمح بالتصحيح بـ <code>L * innov</code> <strong>فقط</strong> إذا كان الاتصال شغالاً والقراءة جديدة (<code>is_fresh == 1</code>) وصالحة ولسنا في وضع العطل الافتراضي.</div></div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 5: CONTROLLERS, PREDICTIVE PID, STATE FEEDBACK, BUMPLESS -->
+  <div class="chapter">
+    <div class="chapter-head">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num">5</span>
+        <h2>كيف يتحكم التوأم الرقمي بالحرارة؟ (المتحكمات الثلاثة والتنبؤ والانتقال السلس)</h2>
+      </div>
+      <span class="file-pill">twin_engine.py:244-273, 658-706, 827-909</span>
+    </div>
+
+    <h3>5.1 الوضع الأول: IMC PID المحسّن (<code>PLAIN_PID</code>)</h3>
+    <div class="callout c-simple">
+      <div class="callout-title">الفكرة ببساطة</div>
+      المتحكم يحسب كمية الـ PWM المطلوبة بجمع 3 حدود: <strong>P</strong> (كم الحرارة بعيدة عن الهدف)، <strong>I</strong> (يجمع الأخطاء بمرور الوقت حتى نصل للهدف تماماً)، و <strong>D</strong> (يبطئ إذا الحرارة تصعد بسرعة كبيرة).
+      <br/>لكن الـ PID العادي يعاني من 3 مشاكل عالجناها هنا: (1) <strong>مشتق على القياس فقط</strong> حتى لا ينط PWM عند تغيير الهدف، (2) <strong>فلتر $\tau_d = 0.5\text{ s}$</strong> لتنعيم قفزات الحساس، (3) <strong>Anti-Windup</strong> لمنع تضخم التكامل عندما يصل المصباح للحد الأقصى <code>255</code>.
+    </div>
+
+    <div class="math-card">
+      <div class="math-label"><span>معادلات الـ PID الفعلي داخل الكود</span><span>Filtered Derivative + Back-Calculation Anti-Windup</span></div>
+      <div class="math-body">
+        $$\alpha_d = \frac{T_s}{\tau_d + T_s}, \qquad d_{\text{filt}}[k] = (1 - \alpha_d)d_{\text{filt}}[k-1] + \alpha_d \frac{y_{\text{ctrl}}[k] - y_{\text{ctrl}}[k-1]}{T_s}$$
+        $$u_{\text{raw}} = K_p (r_{\text{adj}} - y_{\text{ctrl}}) + I[k] - K_d\,d_{\text{filt}}[k] + u_{\text{bump}}, \qquad u_{\text{sat}} = \operatorname{clip}(u_{\text{raw}}, 0, 255)$$
+        $$I[k+1] = I[k] + \Big(K_i (r_{\text{adj}} - y_{\text{ctrl}}) + K_b (u_{\text{sat}} - u_{\text{raw}})\Big) T_s$$
+      </div>
+    </div>
+
+    <h3>5.2 الوضع الثاني: التنبؤ لمنع الطفرة (<code>PREDICTIVE_PID</code>)</h3>
+    <div class="callout c-simple">
+      <div class="callout-title">الفكرة ببساطة (تشبيه السائق والإشارة الضوئية)</div>
+      لأن المصابيح مخزونة حرارتها وتستغرق ثانيتين لتصل للحساس، إذا ظل الـ PID يدفع حتى تلمس الحرارة <code>55°C</code>، ستستمر الحرارة بالصعود فوق الهدف وتطفر إلى <code>57.2°C</code>!
+      <br/>لهذا يملك التوأم الرقمي نموذجاً سريعاً اسمه <strong>FOPDT</strong> يتوقع شكل الحرارة خلال الـ <strong>18 ثانية القادمة</strong> باستخدام كل أوامر الـ PWM الموجودة في الطابور الآن. إذا رأى أن القمة القادمة ستتجاوز الهدف بأكثر من <code>0.5°C</code>، يخفض الهدف المؤقت $r_{\text{adj}}$ مبكراً ليرتاح المصباح قبل وصول الموجة الحرارية!
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 658-676</span>
+        <span class="desc">التنبؤ الأمامي لمدة 18 ثانية (180 خطوة) في _rollout_fopdt_horizon()</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="658"></div>
+        <pre><code class="language-python">        y_roll_dev = y_start_c - self._t_amb
+        buf_list = list(self._fopdt_delay_buf) if self._fopdt_delay_steps > 0 else []
+        n_buf = len(buf_list)
+        u_hold = self._last_heater_pwm_float
+
+        t_vals: list[float] = []
+        y_vals: list[float] = []
+        y_max = y_start_c
+
+        for j in range(self._horizon_steps):
+            u_j = buf_list[j] if j < n_buf else u_hold
+            y_roll_dev = self._a_fopdt * y_roll_dev + self._b_fopdt * u_j
+            y_abs = self._t_amb + y_roll_dev
+            t_vals.append(round(base_time_s + (j + 1) * dt, 4))
+            y_vals.append(y_abs)
+            if y_abs > y_max:
+                y_max = y_abs
+
+        return tuple(t_vals), tuple(y_vals), y_max</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 685-706</span>
+        <span class="desc">تعديل الهدف المؤقت r_adj مع الهسترة ومحدد السرعة لمنع الذبذبة</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="685"></div>
+        <pre><code class="language-python">        if self._r_adj is None:
+            self._r_adj = setpoint_c
+
+        if self._controller_mode == "PREDICTIVE_PID" and self._predictive_enabled:
+            if not self._pred_active and y_max_pred_c > setpoint_c + self._pred_margin_c:
+                self._pred_active = True
+            elif self._pred_active and y_max_pred_c < setpoint_c + self._pred_margin_c - self._pred_hyst_c:
+                self._pred_active = False
+
+            if self._pred_active:
+                excess = max(0.0, y_max_pred_c - setpoint_c)
+                r_des = max(self._setpoint_min_c, setpoint_c - self._pred_alpha * excess)
+            else:
+                r_des = setpoint_c
+        else:
+            self._pred_active = False
+            r_des = setpoint_c
+
+        max_delta = self._pred_slew_c_per_s * dt
+        delta = max(-max_delta, min(max_delta, r_des - self._r_adj))
+        self._r_adj = self._r_adj + delta
+        return self._r_adj</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح التنبؤ وتأثيره العملي:</div>
+      <div class="walk-item"><div class="walk-lines">667 - 674</div><div>حلقة <code>for</code> تدور 180 مرة (= 18 ثانية القادمة)، تقرأ أولاً الأوامر الموجودة فعلياً في طابور التأخير (<code>buf_list</code>)، وبعد انتهائها تفترض استمرار الأمر الحالي <code>u_hold</code>، وتسجل أعلى حرارة متوقعة <code>y_max</code> (وهي الخط المنقط الأحمر الظاهر بالواجهة).</div></div>
+      <div class="walk-item"><div class="walk-lines">689 - 696</div><div>إذا كانت القمة المتوقعة <code>y_max_pred_c</code> أعلى من الهدف بهامش <code>0.5°C</code>، يطرح الكود مقدار التجاوز مضروباً في <code>alpha = 0.8</code> من الهدف، ومع وجود <code>hysteresis = 0.25°C</code> وسرعة تغير قصوى <code>2.0 °C/s</code> يكون النزول ناعماً، فيقلّ الـ Overshoot بنسبة <strong>68%</strong> (من <code>2.243°C</code> إلى <code>0.727°C</code>).</div></div>
+    </div>
+
+    <h3>5.3 الوضع الثالث: تغذية الحالة الراجعة + إلغاء الاضطراب (<code>STATE_FEEDBACK</code>)</h3>
+    <div class="callout c-simple">
+      <div class="callout-title">الفكرة ببساطة</div>
+      بينما ينظر الـ PID إلى الهواء فقط، ينظر متحكم <code>STATE_FEEDBACK</code> إلى <strong>حرارة المصباح المقدرة $\hat{T}_h$</strong> و<strong>حرارة الهواء $\hat{T}_a$</strong> و<strong>الاضطراب $\hat{d}$</strong> في آنٍ واحد!
+      <ul>
+        <li><code>K_sf</code>: يضبط استجابة المصباح والهواء عند أقطاب مغلقة مستقرة <code>[-0.14, -0.22] rad/s</code>.</li>
+        <li><code>N_bar</code>: يضمن استقرار الحرارة على الرقم المطلوب بالضبط بدون نقصان.</li>
+        <li><code>k_d</code>: كسب ذكي يعوّض الاضطراب $\hat{d}$ — لو انفتح الباب يضيف الكود بالضبط الطاقة الكافية للحفاظ على الحرارة عند الصفر خطأ!</li>
+      </ul>
+    </div>
+
+    <div class="math-card">
+      <div class="math-label"><span>قانون تغذية الحالة وإيجاد كسب إلغاء الاضطراب الدقيق $k_d$</span><span>State-Feedback Law</span></div>
+      <div class="math-body">
+        $$u_h = -K_{\text{sf}} \begin{bmatrix} \hat{T}_h - T_{\text{amb}} \\ \hat{T}_a - T_{\text{amb}} \end{bmatrix} + \bar{N}(r - T_{\text{amb}}) + k_d\,\hat{d}, \qquad
+        \bar{N} = \frac{1}{C_{d2}\big(I - (A_{d2} - B_{d2}K_{\text{sf}})\big)^{-1} B_{d2}}$$
+        $$\begin{bmatrix} A_{d2} - I & B_{d2} \\ C_{d2} & 0 \end{bmatrix}
+        \begin{bmatrix} \Delta x_{ss} \\ \Delta u_{ss} \end{bmatrix} =
+        \begin{bmatrix} -A_{d,[:2,2]} \\ 0 \end{bmatrix} \implies k_d = \Delta u_{ss} + K_{\text{sf}}\Delta x_{ss}$$
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 244-273</span>
+        <span class="desc">حساب المصفوفات K_sf و N_bar و k_d في design_state_feedback()</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="244"></div>
+        <pre><code class="language-python">    ad2 = ad[:2, :2]
+    bd2 = bd[:2, 0:1]
+    cd2 = cd[:, :2]
+
+    z_cl = np.exp(cl_poles_rad_s * ts_s)
+    placed = signal.place_poles(ad2, bd2, z_cl)
+    k_sf = np.asarray(placed.gain_matrix, dtype=np.float64)
+
+    a_cl = ad2 - bd2 @ k_sf
+    cl_eigs = np.linalg.eigvals(a_cl)
+    if float(np.max(np.abs(cl_eigs))) >= 1.0:
+        raise RuntimeError(
+            f"State-feedback closed-loop poles unstable: max|eig|={np.max(np.abs(cl_eigs)):.6f}"
+        )
+
+    dc_gain = float((cd2 @ np.linalg.inv(np.eye(2, dtype=np.float64) - a_cl) @ bd2)[0, 0])
+    n_bar = 1.0 / dc_gain
+
+    aug_mat = np.block(
+        [
+            [ad2 - np.eye(2, dtype=np.float64), bd2],
+            [cd2, np.zeros((1, 1), dtype=np.float64)],
+        ]
+    )
+    rhs = np.concatenate([-ad[:2, 2], np.array([0.0], dtype=np.float64)])
+    sol = np.linalg.solve(aug_mat, rhs)
+    dx_ss = sol[:2]
+    du_ss = float(sol[2])
+    k_d = float(du_ss + (k_sf @ dx_ss)[0])
+    return k_sf, n_bar, k_d, cl_eigs</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح هذا الكود سطراً بسطر:</div>
+      <div class="walk-item"><div class="walk-lines">244 - 246</div><div>نأخذ فقط الجزئية الثنائية الخاصة بـ $(T_h, T_a)$ ومدخل المصابيح فقط (لأننا لا نتحكم في <code>d</code> بل نلغيه).</div></div>
+      <div class="walk-item"><div class="walk-lines">248 - 257</div><div>نحسب الكسب <code>k_sf</code> ليضع أقطاب النظام المغلق عند <code>[-0.14, -0.22]</code> ونتحقق من استقرارها داخل دائرة الوحدة.</div></div>
+      <div class="walk-item"><div class="walk-lines">259 - 260</div><div>نحسب كسب الحالة المستقرة <code>dc_gain</code> ونعكسه ليصبح <code>n_bar</code>، وبذلك عندما نضربه في الهدف يعطي بالضبط درجة الحرارة المطلوبة.</div></div>
+      <div class="walk-item"><div class="walk-lines">262 - 272</div><div>نحل معادلة خطية $3 \times 3$ لتجد كم يجب أن تتغير حرارة المصباح ($\Delta x_{ss}$) وكهرباؤه ($\Delta u_{ss}$) لإبقاء حرارة الهواء ثابتة تماماً عند وجود تسرب <code>d = 1 W</code>؛ فيعطينا <code>k_d</code> الدقيق!</div></div>
+    </div>
+
+    <h3>5.4 تنفيذ الأوامر والانتقال السلس (Bumpless Transfer)</h3>
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 827-909</span>
+        <span class="desc">دوال الانتقال السلس + حساب أمر المصابيح + تشغيل المروحة بالهسترة</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="827"></div>
+        <pre><code class="language-python">    def _align_bumpless(
+        self,
+        y_ctrl_c: float,
+        setpoint_c: float,
+        setpoint_adj_c: float,
+        d_hat_w: float,
+    ) -> None:
+        """Align controller internal states so the current step begins at ``_last_heater_pwm_float``."""
+        u_prev = self._last_heater_pwm_float
+        self._pid_y_prev = y_ctrl_c
+        self._pid_d_filt = 0.0
+
+        if self._controller_mode in ("PLAIN_PID", "PREDICTIVE_PID"):
+            p_term = self._kp * (setpoint_adj_c - y_ctrl_c)
+            i_target = u_prev - p_term
+            i_clamped = float(
+                np.clip(i_target, float(self._heater_pwm_min), self._effective_heater_max)
+            )
+            self._pid_integral = i_clamped
+            self._u_bump = u_prev - (p_term + i_clamped)
+        else:
+            u_sf_raw = float(
+                (-self._K_sf @ self._x_hat_dev[:2])[0]
+                + self._N_bar * (setpoint_c - self._t_amb)
+                + self._k_d * d_hat_w
+            )
+            self._u_bump = u_prev - u_sf_raw
+
+        self._pending_bumpless_mode_from = None
+        self._pending_bumpless_align = False
+
+    def _compute_heater_command(
+        self,
+        y_ctrl_c: float,
+        setpoint_c: float,
+        setpoint_adj_c: float,
+        d_hat_w: float,
+        dt: float,
+    ) -> int:
+        """Evaluate active control law (PID or State-Feedback) with anti-windup and bumpless offset."""
+        if self._pending_bumpless_align:
+            self._align_bumpless(y_ctrl_c, setpoint_c, setpoint_adj_c, d_hat_w)
+
+        u_min = float(self._heater_pwm_min)
+        u_max = self._effective_heater_max
+
+        if self._controller_mode in ("PLAIN_PID", "PREDICTIVE_PID"):
+            err = setpoint_adj_c - y_ctrl_c
+            dy = (y_ctrl_c - self._pid_y_prev) / dt
+            alpha_d = dt / (self._d_filter_tau_s + dt)
+            self._pid_d_filt = (1.0 - alpha_d) * self._pid_d_filt + alpha_d * dy
+
+            p_term = self._kp * err
+            d_term = -self._kd * self._pid_d_filt
+            u_raw = p_term + self._pid_integral + d_term + self._u_bump
+            u_sat = float(np.clip(u_raw, u_min, u_max))
+
+            # Back-calculation anti-windup
+            self._pid_integral += (self._ki * err + self._kb * (u_sat - u_raw)) * dt
+            self._pid_y_prev = y_ctrl_c
+        else:
+            u_sf_raw = float(
+                (-self._K_sf @ self._x_hat_dev[:2])[0]
+                + self._N_bar * (setpoint_c - self._t_amb)
+                + self._k_d * d_hat_w
+            )
+            u_sat = float(np.clip(u_sf_raw + self._u_bump, u_min, u_max))
+            self._pid_y_prev = y_ctrl_c
+
+        self._u_bump *= math.exp(-dt / self._bumpless_tau_s)
+        self._last_heater_pwm_float = u_sat
+        return int(round(u_sat))
+
+    def _compute_fan_command(self, y_ctrl_c: float, setpoint_c: float, overheat: bool) -> int:
+        """Compute cooling fan PWM with hysteresis around ``setpoint_c`` and overheat override."""
+        if overheat:
+            self._fan_on = True
+            return self._fan_pwm_max
+        if not self._fan_on and y_ctrl_c >= setpoint_c + self._fan_on_margin_c:
+            self._fan_on = True
+        elif self._fan_on and y_ctrl_c <= setpoint_c + self._fan_off_margin_c:
+            self._fan_on = False
+        return self._fan_auto_pwm if self._fan_on else self._fan_pwm_min</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح هذا الكود سطراً بسطر:</div>
+      <div class="walk-item"><div class="walk-lines">835 - 854</div><div>عند تبديل نوع المتحكم أو الانتقال إلى الحساس الافتراضي، نأخذ آخر PWM أرسلناه (<code>u_prev</code>) ونحسب الفرق مع القانون الجديد ونضعه في <code>_u_bump</code>؛ ففي نفس اللحظة يكون المخرج متطابقاً تماماً بدون أي قفزة!</div></div>
+      <div class="walk-item"><div class="walk-lines">873 - 886</div><div>هذا هو تنفيذ قانون الـ PID بالضبط كما في المعادلات أعلاه: مشتق على القياس فقط، فلتر <code>alpha_d</code>، تشبع إلى <code>[0, u_max]</code>، وإرجاع فرق التشبع بـ <code>_kb</code>.</div></div>
+      <div class="walk-item"><div class="walk-lines">888 - 896</div><div>تنفيذ الـ State-Feedback باستخدام حالة المراقب المقدرة <code>_x_hat_dev[:2]</code> وقيمة التسرب <code>d_hat_w</code>، ثم يتلاشى فرق البداية <code>_u_bump</code> تدريجياً بمعامل أسّي $\tau = 2.0\text{ s}$.</div></div>
+      <div class="walk-item"><div class="walk-lines">900 - 909</div><div>تحكم المروحة بالهسترة: لا تشتغل إلا إذا تجاوزت الحرارة الهدف بـ <code>2.0°C</code>، ولا تنطفئ إلا إذا نزلت إلى <code>0.5°C</code> فوق الهدف (حتى لا تشتغل وتنطفئ بسرعة عند الحد)، وتعمل بأقصى سرعة <code>255</code> عند حدوث <code>overheat</code>.</div></div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 6: SYSTEM IDENTIFICATION -->
+  <div class="chapter">
+    <div class="chapter-head">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num">6</span>
+        <h2>التعريف التلقائي للنظام (<code>sys_id.py</code>) — كيف نحصل على الثوابت؟</h2>
+      </div>
+      <span class="file-pill">sys_id.py:321-334, 393-403, 769-772</span>
+    </div>
+
+    <div class="callout c-simple">
+      <div class="callout-title">الفكرة ببساطة</div>
+      أحياناً يسأل الدكتور: <em>"هذه الأرقام في <code>config.json</code> ($C_h=6, C_a=25, K_p=16.667$) من أين جئتم بها؟ هل خمنتموها؟"</em>
+      <br/>الجواب: لا! ملف <code>sys_id.py</code> يشغّل تجربة خطوة مفتوحة الحلقة (Open-Loop Step Test): يشغّل المصابيح عند <code>60%</code> (PWM=153) لمدة 120 ثانية ثم يطفئها، ثم يستخدم خوارزمية تحسين (<code>least_squares</code>) لإيجاد أفضل معاملات فيزيائية تطابق سلوك الصندوق، ويختبرها على تجربة أخرى (PWM=102 = 40%) للتأكد من دقة الموديل (تصل إلى $R^2 = 0.99988$).
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">sys_id.py : lines 321-334</span>
+        <span class="desc">اشتقاق نقطة البداية لنموذج الحالتين من نموذج FOPDT</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="321"></div>
+        <pre><code class="language-python">    k_fopdt = float(fopdt_params["k_c_per_pwm"])
+    tau_fopdt = float(fopdt_params["tau_s"])
+    theta_fopdt = float(fopdt_params["theta_s"])
+
+    g_a0_anchor = 1.0
+    c_total_init = max(2.0, tau_fopdt * g_a0_anchor)
+    c_h_init = split_fraction * c_total_init
+    tau_2_init = max(0.5, min(0.15 * tau_fopdt, 0.5 * theta_fopdt + 1.0))
+    g_ha_init = float(np.clip(c_h_init / tau_2_init, 0.1, 20.0))
+    kappa_h_init = float(np.clip(k_fopdt * g_a0_anchor, 0.01, 5.0))
+    theta_init = float(np.clip(theta_fopdt - 0.5 * (c_h_init / g_ha_init), 0.0, 20.0))
+
+    fan_active = bool(np.max(u_f_arr) > 1e-6)
+    kappa_f_default = 0.01</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">sys_id.py : lines 393-403</span>
+        <span class="desc">حساب مكاسب PID تلقائياً بقواعد Skogestad IMC</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="393"></div>
+        <pre><code class="language-python">    k_val = float(fopdt_params["k_c_per_pwm"])
+    tau = float(fopdt_params["tau_s"])
+    theta = max(0.1, float(fopdt_params["theta_s"]))
+    tau_c = 1.0 * theta
+    kp = tau / (k_val * (tau_c + theta))
+    ti = min(tau, 4.0 * (tau_c + theta))
+    ki = kp / ti
+    td = 0.5 * theta
+    kd = kp * td
+    kb = 1.0 / ti
+    return {"kp": kp, "ki": ki, "kd": kd, "anti_windup_kb": kb}</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">sys_id.py : lines 769-772</span>
+        <span class="desc">معايرة حد خطأ العطل عند 3.5 ضعف الانحراف المعياري للضوضاء</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="769"></div>
+        <pre><code class="language-python">    sigma_mult = float(config["faults"]["residual_sigma_multiplier"])
+    sigma_c = float(np.std(val["y_temp"] - y_val_pred))
+    min_quant = float(config["mock"]["sensor_quantization_c"])
+    residual_threshold_c = max(min_quant, sigma_mult * sigma_c)</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح هذا الكود سطراً بسطر:</div>
+      <div class="walk-item"><div class="walk-lines">325 - 331</div><div>تثبيت <code>g_a0_anchor = 1.0 W/K</code> ضروري رياضياً لأن ضرب كل السعات والموصليات في 2 يعطي نفس منحنى حرارة الهواء! ثم يقسم السعة الكلية 20% للمصباح (<code>C_h</code>) و 80% للهواء (<code>C_a</code>) قبل أن يحسّنها بالـ <code>least_squares</code>.</div></div>
+      <div class="walk-item"><div class="walk-lines">396 - 402</div><div>توليد أرقام الـ PID علمياً حسب قاعدة Skogestad IMC ($K_p, K_i, K_d, K_b$) انطلاقاً من نموذج FOPDT المُكتشف.</div></div>
+      <div class="walk-item"><div class="walk-lines">769 - 772</div><div>يقيس خطأ النموذج الطبيعي $\sigma$ على بيانات التحقق ويضربه في <code>3.5</code> ليحدد الحد الذي إذا تجاوزه المراقب نعرف أن هناك عطلاً حقيقياً وليس مجرد ضوضاء حساس.</div></div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 7: FAULT DETECTION & FAIL-SAFE VIRTUAL MODE -->
+  <div class="chapter">
+    <div class="chapter-head">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num">7</span>
+        <h2>نظام كشف الأعطال والحساس الافتراضي الآمن (<code>FAIL-SAFE VIRTUAL MODE</code>)</h2>
+      </div>
+      <span class="file-pill">twin_engine.py:743-795, 959-1008, 1022-1056</span>
+    </div>
+
+    <div class="callout c-simple">
+      <div class="callout-title">الفكرة ببساطة</div>
+      أقوى ميزة في التوأم الرقمي هي قدرته على اكتشاف نوع الخلل وإبقاء الصندوق آمناً:
+      <ul>
+        <li><strong>انفصال سلك الحساس:</strong> يرسل <code>-999.0</code> (أو قيمة مستحيلة). الكود يدخل فوراً <strong>وضع الحساس الافتراضي</strong>، فيعتمد على حرارة الموديل المتوقعة <code>y_hat</code> ويحدد طاقة المصابيح بـ <code>128 PWM</code> لمدة أقصاها <code>30 ثانية</code>، وإذا لم يرجع الحساس يطفئ المصابيح تماماً.</li>
+        <li><strong>تجمّد الحساس (علق على رقم واحد):</strong> إذا أرسل نفس الرقم بلا تغير ($\text{std} &lt; 0.01^\circ\text{C}$) بينما التوأم يتوقع ارتفاعاً أو هبوطاً، يكتشف التجمد ويدخل الوضع الافتراضي!</li>
+        <li><strong>فتح الباب / تسرب حرارة:</strong> الحساس يعمل والمراقب يتابعه بدقة، لكن المراقب يكتشف أن الاضطراب <code>d_hat</code> هبط تحت <code>-5.6 W</code> فيعلن <code>HEAT LEAK DETECTED</code>.</li>
+      </ul>
+    </div>
+
+    <!-- DIAGRAM 3: PRIORITY -->
+    <div class="diagram-box">
+      <div style="text-align: center; font-weight: 800; font-size: 13.5px; margin-bottom: 10px; color: #0f172a;">
+        ترتيب أولوية الإنذارات في <code>twin_engine.py:1023-1034</code> (الأعلى أولوية من اليسار إلى اليمين)
+      </div>
+      <div class="prio-row">
+        <div class="prio-item" style="background: #e2e8f0; border: 1.5px solid #475569; color: #0f172a;">
+          <strong>1. LINK LOST</strong>
+          <span>انقطاع السيريال</span>
+        </div>
+        <div class="prio-item" style="background: #fee2e2; border: 1.5px solid #b91c1c; color: #991b1b;">
+          <strong>2. OVERHEAT</strong>
+          <span>حرارة &ge; 70 / 85°C</span>
+        </div>
+        <div class="prio-item" style="background: #e0f2fe; border: 1.5px solid #0369a1; color: #0369a1;">
+          <strong>3. VIRTUAL MODE</strong>
+          <span>تجمّد / فصل الحساس</span>
+        </div>
+        <div class="prio-item" style="background: #fef3c7; border: 1.5px solid #b45309; color: #92400e;">
+          <strong>4. HEAT LEAK</strong>
+          <span>باب مفتوح</span>
+          <span style="direction: ltr; font-family: 'JetBrains Mono', monospace; font-size: 10px;">d &lt; -5.6 W</span>
+        </div>
+        <div class="prio-item" style="background: #fef3c7; border: 1.5px solid #d97706; color: #92400e;">
+          <strong>5. OVERSHOOT PRED</strong>
+          <span>توقع طفرة قادمة</span>
+        </div>
+        <div class="prio-item" style="background: #dcfce7; border: 1.5px solid #15803d; color: #15803d;">
+          <strong>6. NORMAL</strong>
+          <span>عمل طبيعي</span>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 743-795</span>
+        <span class="desc">فحص صلاحية القياس وكشف التجمّد في _update_fault_state()</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="743"></div>
+        <pre><code class="language-python">        y_meas = float(packet.temp_c)
+        is_fresh = int(packet.is_fresh)
+
+        is_sentinel = (not math.isfinite(y_meas)) or (y_meas <= self._disconnect_sentinel_c)
+        is_oob = (
+            (not math.isfinite(y_meas))
+            or (y_meas < self._min_valid_temp_c)
+            or (y_meas > self._max_valid_temp_c)
+        )
+        is_rate_bad = False
+        if (
+            self._last_valid_y_c is not None
+            and not is_sentinel
+            and not is_oob
+        ):
+            dt_rate = max(dt, self._time_since_last_valid_s + dt)
+            if abs(y_meas - self._last_valid_y_c) / dt_rate > self._max_phys_rate_c_per_s:
+                is_rate_bad = True
+
+        packet_phys_valid = not (is_sentinel or is_oob or is_rate_bad)
+        entered_virtual = False
+        exited_virtual = False
+
+        if not self._virtual_mode_active:
+            if not packet_phys_valid:
+                self._bad_packet_count += 1
+                self._time_since_last_valid_s += dt
+                if self._bad_packet_count >= self._disconnect_debounce_samples:
+                    self._enter_virtual_mode("INVALID_OR_DISCONNECT")
+                    entered_virtual = True
+            else:
+                self._bad_packet_count = 0
+                if is_fresh == 1:
+                    self._last_valid_y_c = y_meas
+                    self._time_since_last_valid_s = 0.0
+                    self._freeze_window.append((y_meas, y_hat_c, y_fopdt_c))
+                    if len(self._freeze_window) == self._freeze_window_samples:
+                        y_vals = [item[0] for item in self._freeze_window]
+                        yhat_vals = [item[1] for item in self._freeze_window]
+                        yfopdt_vals = [item[2] for item in self._freeze_window]
+                        y_std = float(np.std(y_vals))
+                        yhat_delta = abs(yhat_vals[-1] - yhat_vals[0])
+                        yfopdt_delta = abs(yfopdt_vals[-1] - yfopdt_vals[0])
+                        res_abs = abs(y_vals[-1] - yhat_vals[-1])
+                        if y_std < self._freeze_std_eps_c and (
+                            res_abs > self._residual_threshold_c
+                            or yfopdt_delta > self._freeze_model_delta_c
+                        ):
+                            self._frozen_value_c = y_meas
+                            self._enter_virtual_mode("FREEZE")
+                            entered_virtual = True
+                else:
+                    self._time_since_last_valid_s += dt</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 959-1008</span>
+        <span class="desc">التحويل للحساس الافتراضي، كشف فتح الباب (Heat Leak)، وحماية السخونة الزائدة</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="959"></div>
+        <pre><code class="language-python">        use_virtual_y = self._virtual_mode_active or not packet_phys_valid
+        y_ctrl_c = y_hat_c if use_virtual_y else y_meas_c
+        y_ctrl_is_meas = not use_virtual_y
+        if self._tick_count > 0 and y_ctrl_is_meas != self._last_y_ctrl_was_meas:
+            self._pending_bumpless_align = True
+        self._last_y_ctrl_was_meas = y_ctrl_is_meas
+
+        # 4. Compute post-innovation disturbance preview for low-latency heat-leak isolation
+        #    while preserving exact Luenberger step ordering for controller & telemetry.
+        d_hat_leak_eval = d_hat_w
+        if is_fresh == 1 and (not self._virtual_mode_active) and packet_phys_valid:
+            y_dev_now = y_meas_c - self._t_amb
+            innov_now = y_dev_now - float((self._Cd @ self._x_hat_dev)[0])
+            if self._delay_steps > 0:
+                u_del_preview = np.array(self._delay_buf[0], dtype=np.float64)
+            else:
+                u_del_preview = np.array(
+                    [self._last_heater_pwm_float, float(self._last_fan_pwm)], dtype=np.float64
+                )
+            d_hat_leak_eval = float(
+                (self._Ad @ self._x_hat_dev + self._Bd @ u_del_preview)[2]
+                + self._L[2, 0] * innov_now
+            )
+            self._heat_leak_d_ema = (
+                self._heat_leak_ema_alpha * d_hat_leak_eval
+                + (1.0 - self._heat_leak_ema_alpha) * self._heat_leak_d_ema
+            )
+
+        if not self._virtual_mode_active and packet_phys_valid:
+            if is_fresh == 1:
+                leak_cond = (
+                    self._heat_leak_d_ema < self._heat_leak_d_threshold_w
+                ) and (abs(y_meas_c - y_hat_c) < self._heat_leak_max_residual_c)
+                self._heat_leak_count = (self._heat_leak_count + 1) if leak_cond else 0
+        else:
+            self._heat_leak_count = 0
+            self._heat_leak_d_ema = 0.0
+        heat_leak_active = self._heat_leak_count >= self._heat_leak_debounce_samples
+
+        hard_overheat = (
+            (y_ctrl_c >= self._t_max_c)
+            or (y_hat_c >= self._t_max_c)
+            or (packet_phys_valid and y_meas_c >= self._t_max_c)
+        )
+        warn_or_spike = (y_ctrl_c >= self._t_warn_c) or (
+            (d_hat_w > self._overheat_d_threshold_w)
+            and (y_ctrl_c > sp_clamped + self._overheat_setpoint_margin_c)
+        )
+        self._overheat_count = (self._overheat_count + 1) if warn_or_spike else 0
+        overheat_active = hard_overheat or (self._overheat_count >= self._overheat_debounce_samples)</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">twin_engine.py : lines 1037-1056</span>
+        <span class="desc">تحديد سقف الأمان (128 PWM بالوضع الافتراضي أو 0 PWM عند الخطر القاتل)</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="1037"></div>
+        <pre><code class="language-python">        target_max = (
+            float(self._virtual_mode_max_heater_pwm)
+            if self._virtual_mode_active
+            else float(self._heater_pwm_max)
+        )
+        ramp_step = 0.8 * self._bumpless_max_step_pwm
+        max_delta = max(-ramp_step, min(ramp_step, target_max - self._effective_heater_max))
+        self._effective_heater_max += max_delta
+
+        if (not link_connected) or self._virtual_watchdog_expired or hard_overheat:
+            heater_pwm = self._safe_heater_pwm
+            fan_pwm = self._safe_fan_pwm
+            self._last_heater_pwm_float = float(heater_pwm)
+            self._pid_y_prev = y_ctrl_c
+            self._fan_on = True
+        else:
+            heater_pwm = self._compute_heater_command(
+                y_ctrl_c, sp_clamped, setpoint_adj_c, d_hat_w, dt
+            )
+            fan_pwm = self._compute_fan_command(y_ctrl_c, sp_clamped, overheat_active)</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح نظام الأعطال سطراً بسطر:</div>
+      <div class="walk-item"><div class="walk-lines">746 - 760</div><div>يفحص إذا القراءة تشير لانفصال الحساس ($\le -900^\circ\text{C}$)، أو خارج الحدود $[-10, 150]^\circ\text{C}$، أو تقفز بسرعة مستحيلة فيزيائياً ($&gt; 12^\circ\text{C/s}$).</div></div>
+      <div class="walk-item"><div class="walk-lines">775 - 792</div><div>لكشف التجمد، ننتظر 5 قراءات جديدة (<code>is_fresh == 1</code>). إذا كان تشتت القراءات <code>y_std &lt; 0.01</code> (القراءة لا تتحرك أبداً!) بينما يتوقع نموذج FOPDT تغيّراً أكبر من <code>0.35°C</code> أو الفرق مع المراقب تخطى <code>0.85°C</code>، يدخل فوراً في وضع التجمد الافتراضي.</div></div>
+      <div class="walk-item"><div class="walk-lines">959 - 964</div><div>يبدّل التغذية الراجعة <code>y_ctrl_c</code> إلى توقع التوأم الرقمي <code>y_hat_c</code> ويفعّل الانتقال السلس <code>_pending_bumpless_align</code> حتى لا تقفز المصابيح لحظة العطل.</div></div>
+      <div class="walk-item"><div class="walk-lines">968 - 996</div><div>نحسب قيمة الاضطراب <code>d_hat_leak_eval</code> مباشرة بعد وصول القراءة الجديدة مع تنعيم EMA (معامل <code>0.55</code>)؛ فإذا هبط تحت <code>-5.6 W</code> مع بقاء التوأم متطابقاً مع الحساس (<code>|y - y_hat| &lt; 2.5°C</code>)، نكتشف فوراً أن الباب مفتوح في أقل من <code>1.5 ثانية</code>!</div></div>
+      <div class="walk-item"><div class="walk-lines">1037 - 1051</div><div>في الوضع الافتراضي ينزل سقف المصابيح تدريجياً من <code>255</code> إلى <code>128</code>. وإذا انقطع السيريال، أو انتهت مهلة الـ 30 ثانية، أو وصلت الحرارة <code>85°C</code> يطفئ المصابيح فوراً (<code>safe_heater_pwm = 0</code>) ويشغل أقصى تبريد.</div></div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 8: REAL-TIME LOOP & SERIAL -->
+  <div class="chapter">
+    <div class="chapter-head">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num">8</span>
+        <h2>كيف يضمن البرنامج دقة الزمن الحقيقي (<code>100 ms</code>) وتنظيف السيريال؟</h2>
+      </div>
+      <span class="file-pill">hardware_io.py:309-327 &amp; 586-666</span>
+    </div>
+
+    <div class="callout c-simple">
+      <div class="callout-title">الفكرة ببساطة</div>
+      <ol>
+        <li><strong>تفريغ طابور السيريال (<code>SerialPlantIO</code>):</strong> لو تأخر البرنامج لحظة وأرسل الأردوينو 4 سطور عبر الـ USB، الدالة العادية تقرأ أقدم سطر فيتأخر النظام! كودنا يقرأ <strong>كل السطور المتراكمة</strong> ويرميها ويأخذ فقط آخر سطر وصل (<code>valid_packets[-1]</code>).</li>
+        <li><strong>حلقة الزمن الحقيقي على ويندوز (<code>RealTimeControlLoop</code>):</strong> النوم العادي في ويندوز <code>time.sleep()</code> دقته سيئة (<code>15.6 ms</code>!). لذلك نستدعي مكتبة ويندوز <code>winmm.timeBeginPeriod(1)</code> لرفع دقة الساعة إلى <code>1 ms</code>، ونستخدم نظاماً هجيناً (ينام حتى آخر <code>2 ms</code> ثم يدور في حلقة سريعة على <code>perf_counter</code>) فتكون الدقة أقل من <code>0.02 ms</code>!</li>
+        <li><strong>فصل الواجهة:</strong> رسومات الويب في <code>app.py</code> تتحدث كل <code>250 ms</code> في خيط مستقل ولا تدخل أبداً في حساب الـ PID، ونشغّل Dash بـ <code>debug=False, use_reloader=False</code> حتى لا تفتح نسختان منفذ الـ USB معاً.</li>
+      </ol>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">hardware_io.py : lines 309-327</span>
+        <span class="desc">تفريغ كل البايتات المتراكمة وأخذ أحدث قراءة صالحة فقط</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="309"></div>
+        <pre><code class="language-python">            while True:
+                newline_idx = self._rx_buffer.find(b"\n")
+                if newline_idx < 0:
+                    break
+                raw_line_bytes = bytes(self._rx_buffer[:newline_idx])
+                del self._rx_buffer[: newline_idx + 1]
+
+                text = raw_line_bytes.decode("ascii", errors="replace").strip()
+                if not text:
+                    continue
+                parsed = self._parse_packet_line(text)
+                if parsed is None:
+                    self._malformed_packets += 1
+                    malformed_in_batch += 1
+                else:
+                    valid_packets.append((parsed[0], parsed[1], text))
+
+            if valid_packets:
+                newest_temp, newest_fresh, newest_raw = valid_packets[-1]</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">hardware_io.py : lines 598-633</span>
+        <span class="desc">دورة الـ 100ms الرئيسية: قراءة الحساس -> تشغيل التوأم الرقمي -> إرسال PWM</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="598"></div>
+        <pre><code class="language-python">            while not self._stop_event.is_set():
+                tick_start = time.perf_counter()
+                wake_err_s = tick_start - next_tick
+                wake_err_ms = abs(wake_err_s) * 1000.0
+                self._jitter_window.append(wake_err_ms)
+
+                packet = self._plant.read_sensor()
+                sync = self._plant.get_sync_health()
+                t_h_true_c: float | None = None
+                if hasattr(self._plant, "get_true_state"):
+                    try:
+                        true_state = self._plant.get_true_state()
+                        t_h_true_c = float(true_state[0])
+                    except Exception:
+                        t_h_true_c = None
+
+                with self._engine_lock:
+                    sp = self._setpoint_c
+                    cmd, telemetry = self._engine.step(
+                        packet,
+                        sp,
+                        dt_s=self._ts_s,
+                        link_connected=sync.connected,
+                    )
+
+                fault_status: FaultStatus = telemetry.fault_status
+
+                self._plant.write_actuators(cmd)
+
+                tick_end = time.perf_counter()
+                latency_ms = (tick_end - tick_start) * 1000.0
+                if (tick_end - next_tick) > self._ts_s or wake_err_s > self._ts_s:
+                    overrun_count += 1
+
+                tick_count += 1
+                p99_jitter_ms = float(np.percentile(self._jitter_window, 99))</code></pre>
+      </div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">hardware_io.py : lines 657-666</span>
+        <span class="desc">حفظ اللقطة للواجهة وضبط الموعد الزمني القادم بدقة</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="657"></div>
+        <pre><code class="language-python">                with self._data_lock:
+                    self._history.append(enriched)
+                    self._timing_stats = stats
+
+                next_tick += self._ts_s
+                if tick_end - next_tick > self._ts_s:
+                    # Resync deadline after major stall to avoid burst catch-up ticks
+                    next_tick = tick_end + self._ts_s
+
+                self._wait_until_deadline(next_tick)</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح هذا الكود سطراً بسطر:</div>
+      <div class="walk-item"><div class="walk-lines">309 - 327</div><div>يدور على كل الأسطر الكاملة في ذاكرة الاستقبال، يفحص صحة كل سطر (رقمان فقط)، يرمي الأسطر التالفة بدون توقف، ثم يأخذ <code>valid_packets[-1]</code> (الأحدث فقط) فتختفي أي تراكمات زمنية.</div></div>
+      <div class="walk-item"><div class="walk-lines">604 - 625</div><div>جوهر كل دورة <code>0.1 ثانية</code>: اقرأ من الحساس <code>read_sensor()</code> ⟵ ادخل بقفل الخيط إلى <code>_engine.step()</code> ⟵ اكتب الأوامر للنبات عبر <code>write_actuators(cmd)</code>.</div></div>
+      <div class="walk-item"><div class="walk-lines">657 - 666</div><div>يحفظ نسخة البيانات في <code>_history</code> لتقرأها واجهة الويب، ثم يزيد <code>next_tick</code> بمقدار ثابت <code>0.1 s</code> (بدل وقت النوم النسبي الذي يزحف!) وينتظر الموعد بدقة <code>perf_counter</code>.</div></div>
+    </div>
+
+    <h3>الطرف المقابل على الأردوينو (<code>firmware/thermal_chamber.ino</code>)</h3>
+    <div class="code-wrap">
+      <div class="code-bar">
+        <span class="path">firmware/thermal_chamber.ino : lines 235-291</span>
+        <span class="desc">حماية الأردوينو المحلية + إرسال الحرارة واستلام PWM بدون حظر (Non-Blocking)</span>
+      </div>
+      <div class="code-grid">
+        <div class="line-nums" data-start="235"></div>
+        <pre><code class="language-cpp">static void applySafeActuators(unsigned long nowMs) {
+  bool watchdogExpired = (nowMs - lastCmdMs) > WATCHDOG_TIMEOUT_MS;
+  bool overTemp        = sensorValid && (lastValidTempC >= T_MAX_C);
+
+  if (watchdogExpired || overTemp || !sensorValid) {
+    writeActuators(SAFE_HEATER_PWM, SAFE_FAN_PWM);
+  } else {
+    writeActuators(cmdHeaterPwm, cmdFanPwm);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Arduino Setup & Main Loop
+// ---------------------------------------------------------------------------
+void setup() {
+  initPwmChannels();
+  writeActuators(SAFE_HEATER_PWM, 0);
+
+  Serial.begin(SERIAL_BAUD);
+
+  sensors.begin();
+  sensors.setResolution(DS18B20_RES_BITS);
+  sensors.setWaitForConversion(false);
+
+  unsigned long nowMs = millis();
+  lastTickMs = nowMs;
+  lastCmdMs  = nowMs;
+
+  sensors.requestTemperatures();
+  convStartMs    = nowMs;
+  convInProgress = true;
+}
+
+void loop() {
+  unsigned long nowMs = millis();
+
+  pollSerialCommands();
+  pollTemperatureSensor(nowMs);
+  applySafeActuators(nowMs);
+
+  if ((nowMs - lastTickMs) >= CONTROL_PERIOD_MS) {
+    lastTickMs += CONTROL_PERIOD_MS;
+    if ((nowMs - lastTickMs) >= (2UL * CONTROL_PERIOD_MS)) {
+      lastTickMs = nowMs;
+    }
+
+    if (!sensorValid) {
+      Serial.println(F("-999.0,0"));
+    } else {
+      uint8_t isFresh = freshPending ? 1 : 0;
+      freshPending = false;
+      Serial.print(lastValidTempC, 2);
+      Serial.print(',');
+      Serial.println(isFresh);
+    }
+  }
+}</code></pre>
+      </div>
+    </div>
+
+    <div class="walkthrough">
+      <div class="walkthrough-title">شرح كود الأردوينو سطراً بسطر:</div>
+      <div class="walk-item"><div class="walk-lines">235 - 244</div><div>الحماية المستقلة على الأردوينو: إذا انقطع بايثون لأكثر من <code>1000 ms</code> (<code>watchdogExpired</code>)، أو وصلت الحرارة <code>85°C</code>، أو انفصل الحساس، يطفئ الأردوينو المصابيح بنفسه فوراً حتى لو تجمد الكومبيوتر!</div></div>
+      <div class="walk-item"><div class="walk-lines">256 - 257</div><div>أمر <code>setWaitForConversion(false)</code> يمنع تجميد الأردوينو أثناء قياس الحساس، فيظل يستقبل أوامر بايثون لحظياً.</div></div>
+      <div class="walk-item"><div class="walk-lines">275 - 290</div><div>كل <code>100 ms</code> يرسل الأردوينو الحرارة مع علم <code>isFresh</code> (<code>1</code> إذا اكتمل قياس جديد، و<code>0</code> إذا كانت القراءة مكررة)، أو <code>-999.0,0</code> إذا فُقد الحساس.</div></div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 9: ORAL DEFENSE CHEAT SHEET -->
+  <div class="chapter">
+    <div class="chapter-head">
+      <div class="chapter-title-wrap">
+        <span class="chapter-num">9</span>
+        <h2>ملخص الأسئلة السريعة للمناقشة (أين تفتح الملف فوراً أمام الدكتور؟)</h2>
+      </div>
+      <span class="file-pill">Quick Defense Cheat Sheet</span>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 30%;">سؤال الدكتور</th>
+          <th style="width: 26%;">أين مكانه بالكود؟</th>
+          <th style="width: 44%;">الإجابة المختصرة والمقنعة</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>وين الفيزيكال تون ووين الديجتال تون؟</td>
+          <td><code>mock_plant.py:41</code> و <code>hardware_io.py:49</code> مقابل <code>twin_engine.py:276</code></td>
+          <td>المادي/المحاكي ينفذ عقد <code>ChamberPlantProtocol</code> (يعطي حرارة ويستلم PWM)، والتوأم الرقمي <code>DigitalTwinEngine</code> يراقب ويتنبأ ويتحكم، ويربطهما <code>app.py:989-995</code>.</td>
+        </tr>
+        <tr>
+          <td>وين معادلات الفيزياء والمصفوفات؟</td>
+          <td><code>twin_engine.py:67-98</code></td>
+          <td><code>build_continuous_matrices()</code> تبني مصفوفات <code>A, B, C, D</code> لثلاث حالات $[T_h-T_{\text{amb}}, T_a-T_{\text{amb}}, d]^T$ مع خطية المروحة $b_f$.</td>
+        </tr>
+        <tr>
+          <td>كيف تعاملت مع التأخير الزمني <code>2.0 s</code>؟</td>
+          <td><code>twin_engine.py:343-347</code> و <code>1059-1064</code></td>
+          <td>بطابور FIFO خارجي <code>deque(maxlen=20)</code> بدل تكبير المصفوفة <code>A</code> إلى $23 \times 23$، مما يحفظ <code>rank = 3</code> للمراقب.</td>
+        </tr>
+        <tr>
+          <td>وين المراقب وشلون يتعامل ويا سرعة الحساس؟</td>
+          <td><code>twin_engine.py:191-206</code> و <code>1072-1078</code></td>
+          <td>تصميم <code>L</code> يتحقق من استقرار $A_d - LC_d$ و $A_d(A_d - LC_d)$ معاً، وداخل <code>step()</code> لا يصحح المراقب إلا عندما <code>is_fresh == 1</code>.</td>
+        </tr>
+        <tr>
+          <td>شلون يقلل التنبؤ الطفرة (Overshoot)؟</td>
+          <td><code>twin_engine.py:658-706</code></td>
+          <td>يشغل نموذج FOPDT لـ <code>18 s</code> قادمة على أوامر الطابور؛ وإذا رأى طفرة تخترق <code>+0.5°C</code> يخفض الهدف المؤقت $r_{\text{adj}}$ لتخفيف المصابيح مبكراً (تقليل 68%).</td>
+        </tr>
+        <tr>
+          <td>شلون لغيت الخطأ الدائم في State-Feedback؟</td>
+          <td><code>twin_engine.py:244-273</code></td>
+          <td>عبر <code>N_bar</code> لوحدة الكسب، وحل معادلة الحالة المستقرة لإيجاد <code>k_d</code> الدقيق الذي يعوض الاضطراب $\hat{d}$ على كل من الهواء والمصباح.</td>
+        </tr>
+        <tr>
+          <td>شلون تمنع القفزة عند تبديل المتحكمات؟</td>
+          <td><code>twin_engine.py:827-856</code></td>
+          <td>دالة <code>_align_bumpless()</code> تضبط التكامل أو تضيف إزاحة <code>_u_bump</code> تساوي المخرج الجديد بالقديم ثم تتلاشى خلال <code>2.0 s</code>.</td>
+        </tr>
+        <tr>
+          <td>شلون تفرق بين فتح الباب وتعطل الحساس؟</td>
+          <td><code>twin_engine.py:743-795</code> و <code>968-996</code></td>
+          <td>فتح الباب يعطي قراءة صالحة يتابعها المراقب مع هبوط <code>d_hat_ema &lt; -5.6 W</code>؛ أما الانفصال فيعطي <code>-999.0</code>، والتجمد يُكشف بثبات القراءة مع تغيّر توقع FOPDT.</td>
+        </tr>
+        <tr>
+          <td>شلون ضمنت دقة <code>100 ms</code> على ويندوز؟</td>
+          <td><code>hardware_io.py:309-327</code> و <code>598-666</code></td>
+          <td>خيط خلفي مستقل + <code>winmm.timeBeginPeriod(1)</code> + انتظار <code>perf_counter</code> لآخر <code>2 ms</code> + تفريغ طابور السيريال لأخذ أحدث سطر فقط.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+  document.querySelectorAll('.line-nums').forEach(function(gutter) {
+    var start = parseInt(gutter.getAttribute('data-start') || '1', 10);
+    var codeEl = gutter.parentElement.querySelector('code');
+    if (!codeEl) return;
+    var lines = codeEl.textContent.replace(/\n$/, '').split('\n');
+    var nums = [];
+    for (var i = 0; i < lines.length; i++) {
+      nums.push(String(start + i));
+    }
+    gutter.textContent = nums.join('\n');
+  });
+
+  if (window.hljs) {
+    hljs.highlightAll();
+  }
+</script>
+</body>
+</html>

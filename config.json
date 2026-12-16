@@ -1,0 +1,136 @@
+{
+  "use_real_hardware": false,
+  "timing": {
+    "ts_s": 0.1,
+    "spin_tail_s": 0.002,
+    "ui_refresh_ms": 250,
+    "history_maxlen": 3600,
+    "plot_max_points": 600
+  },
+  "plant": {
+    "c_h_j_per_k": 6.0,
+    "c_a_j_per_k": 25.0,
+    "g_ha_w_per_k": 1.8,
+    "g_a0_w_per_k": 1.0,
+    "kappa_h_w_per_pwm": 0.3,
+    "kappa_f_w_per_k_pwm": 0.01,
+    "t_amb_c": 25.0,
+    "t_a_nom_c": 50.0,
+    "u_f_nom_pwm": 0.0,
+    "theta_s": 2.0
+  },
+  "fopdt": {
+    "k_c_per_pwm": 0.3,
+    "tau_s": 33.0,
+    "theta_s": 3.3,
+    "horizon_s": 18.0
+  },
+  "mock": {
+    "mismatch_enabled": false,
+    "mismatch_c_h_scale": 1.1,
+    "mismatch_c_a_scale": 1.18,
+    "mismatch_g_ha_scale": 0.9,
+    "mismatch_g_a0_scale": 0.85,
+    "mismatch_kappa_h_scale": 1.15,
+    "mismatch_fan_exponent": 1.15,
+    "mismatch_ambient_drift_c": 1.5,
+    "sensor_noise_std_c": 0.06,
+    "sensor_quantization_c": 0.25,
+    "sensor_conversion_s": 0.2,
+    "default_door_open_w": -10.0,
+    "default_heat_spike_w": 40.0,
+    "seed": 42
+  },
+  "observer": {
+    "poles_rad_s": [-0.85, -1.2, -1.6],
+    "pole_speed_min": 0.5,
+    "pole_speed_max": 2.0
+  },
+  "controller": {
+    "default_mode": "PREDICTIVE_PID",
+    "default_setpoint_c": 55.0,
+    "setpoint_min_c": 20.0,
+    "setpoint_max_c": 65.0,
+    "heater_pwm_min": 0,
+    "heater_pwm_max": 255,
+    "fan_pwm_min": 0,
+    "fan_pwm_max": 255,
+    "pid": {
+      "kp": 16.667,
+      "ki": 0.6313,
+      "kd": 27.5,
+      "d_filter_tau_s": 0.5,
+      "anti_windup_kb": 0.0379
+    },
+    "predictive": {
+      "enabled": true,
+      "margin_c": 0.5,
+      "alpha": 0.8,
+      "hysteresis_c": 0.25,
+      "setpoint_rate_limit_c_per_s": 2.0
+    },
+    "state_feedback": {
+      "closed_loop_poles_rad_s": [-0.14, -0.22],
+      "bumpless_tau_s": 2.0,
+      "bumpless_max_step_pwm": 15.0
+    },
+    "fan": {
+      "on_margin_c": 2.0,
+      "off_margin_c": 0.5,
+      "auto_pwm": 160
+    }
+  },
+  "faults": {
+    "residual_threshold_c": 0.85,
+    "residual_sigma_multiplier": 3.5,
+    "residual_debounce_samples": 5,
+    "disconnect_sentinel_c": -900.0,
+    "disconnect_debounce_samples": 2,
+    "min_valid_temp_c": -10.0,
+    "max_valid_temp_c": 150.0,
+    "max_phys_rate_c_per_s": 12.0,
+    "freeze_window_samples": 5,
+    "freeze_std_eps_c": 0.01,
+    "freeze_model_delta_c": 0.35,
+    "heat_leak_d_threshold_w": -5.6,
+    "heat_leak_debounce_samples": 2,
+    "heat_leak_ema_alpha": 0.55,
+    "heat_leak_max_residual_c": 2.5,
+    "overheat_d_threshold_w": 14.0,
+    "overheat_setpoint_margin_c": 2.8,
+    "overheat_debounce_samples": 3,
+    "t_warn_c": 70.0,
+    "t_max_c": 85.0,
+    "virtual_mode_max_heater_pwm": 128,
+    "virtual_mode_max_duration_s": 30.0,
+    "recovery_valid_samples": 8
+  },
+  "serial": {
+    "port": "socket://127.0.0.1:5555",
+    "baudrate": 115200,
+    "read_timeout_s": 0.02,
+    "link_loss_timeout_ms": 1000,
+    "mcu_watchdog_timeout_ms": 1000,
+    "reconnect_interval_s": 1.0,
+    "safe_heater_pwm": 0,
+    "safe_fan_pwm": 255
+  },
+  "sys_id": {
+    "step_pwm": 153,
+    "heat_duration_s": 120.0,
+    "cool_duration_s": 60.0,
+    "cool_fan_pwm": 200,
+    "validation_pwm": 102,
+    "validation_duration_s": 90.0,
+    "parameter_split_ch_fraction": 0.2,
+    "hardware_calibrated": false,
+    "calibrated_port": null,
+    "calibrated_at": null
+  },
+  "dashboard": {
+    "host": "127.0.0.1",
+    "port": 8050,
+    "export_dir": "exports",
+    "show_math_model": false
+  }
+}
