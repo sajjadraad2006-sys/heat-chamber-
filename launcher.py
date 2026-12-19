@@ -197,12 +197,17 @@ def prompt_calibration_if_needed(
 
     if reply in ("y", "yes"):
         print(f"[Launcher] Running hardware System Identification on {detected_port}...")
-        sys_id.run_sys_id(
-            "serial",
-            str(config_path),
-            port=detected_port,
-            write_config=True,
-        )
+        try:
+            sys_id.run_sys_id(
+                "serial",
+                str(config_path),
+                port=detected_port,
+                write_config=True,
+            )
+        except RuntimeError as exc:
+            print(f"[Launcher] ERROR: Calibration aborted: {exc}")
+            print("[Launcher] Launching Dashboard with existing uncalibrated config parameters.")
+            return False
         print("[Launcher] Hardware calibration complete and saved to config.json.")
         return True
 

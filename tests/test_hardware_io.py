@@ -329,3 +329,37 @@ def test_fanless_fake_mcu_single_field_and_unplug_cutoff() -> None:
     finally:
         sock.close()
         server.stop()
+
+
+def test_serial_batched_packets_not_flagged_late() -> None:
+    """Two valid packets arriving across a 2*Ts boundary have per_pkt_dt == Ts and zero late penalty."""
+    cfg = load_config("config.json")
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    srv.settimeout(2.0)
+    port = int(srv.getsockname()[1])
+
+    plant = SerialPlantIO(cfg, port_override=f"socket://127.0.0.1:{port}")
+    conn, _ = srv.accept()
+    try:
+        conn.sendall(b"25.00,1\n")
+        time.sleep(0.05)
+        pkt1 = plant.read_sensor()
+        assert pkt1.temp_c == pytest.approx(25.00)
+
+        # Wait ~2*Ts (0.20 s) and deliver 2 packets together -> per_pkt_dt ~ 0.10 s
+        time.sleep(0.20)
+        conn.sendall(b"25.25,0\n25.50,1\n")
+        time.sleep(0.02)
+        pkt2 = plant.read_sensor()
+        sync = plant.get_sync_health()
+
+        assert pkt2.temp_c == pytest.approx(25.50)
+        assert sync.late_packets == 0
+        assert sync.missed_packets == 0
+        assert sync.sync_health_pct >= 90.0
+    finally:
+        conn.close()
+        plant.close()
+        srv.close()

@@ -42,7 +42,11 @@
     "seed": 42
   },
   "observer": {
-    "poles_rad_s": [-0.58, -0.82, -1.1],
+    "poles_rad_s": [
+      -0.58,
+      -0.82,
+      -1.1
+    ],
     "pole_speed_min": 0.5,
     "pole_speed_max": 2.0
   },
@@ -70,7 +74,10 @@
       "setpoint_rate_limit_c_per_s": 2.0
     },
     "state_feedback": {
-      "closed_loop_poles_rad_s": [-0.14, -0.22],
+      "closed_loop_poles_rad_s": [
+        -0.14,
+        -0.22
+      ],
       "bumpless_tau_s": 2.0,
       "bumpless_max_step_pwm": 15.0
     },

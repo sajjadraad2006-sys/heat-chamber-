@@ -175,3 +175,42 @@ def test_sys_id_hardware_calibrated_flag_mock_vs_serial(tmp_path: Path) -> None:
     assert after_serial["sys_id"]["hardware_calibrated"] is True
     assert after_serial["sys_id"]["calibrated_port"] == server.serial_url
     assert isinstance(after_serial["sys_id"]["calibrated_at"], str)
+
+
+def test_sys_id_aborts_on_disconnected_sensor_without_mutating_config(tmp_path: Path) -> None:
+    """SysID must abort fast on -999.0 sensor faults and leave config.json untouched."""
+    import pytest
+
+    cfg = copy.deepcopy(load_config("config.json"))
+    cfg["sys_id"]["heat_duration_s"] = 2.0
+    cfg["sys_id"]["cool_duration_s"] = 2.0
+    cfg["sys_id"]["validation_duration_s"] = 2.0
+    cfg["serial"]["link_loss_timeout_ms"] = 200
+    cfg["dashboard"]["export_dir"] = str(tmp_path / "exports")
+
+    cfg_path = tmp_path / "config.json"
+    orig_text = json.dumps(cfg, indent=2)
+    cfg_path.write_text(orig_text, encoding="utf-8")
+
+    server = FakeMCUServer(cfg, host="127.0.0.1", port=0)
+    server.inject_fault("UNPLUG_SENSOR")
+    server.start()
+    try:
+        with pytest.raises(RuntimeError, match="invalid/disconnected sensor reading"):
+            sys_id.run_sys_id(
+                "serial",
+                str(cfg_path),
+                port=server.serial_url,
+                csv_path=str(tmp_path / "bad.csv"),
+                write_config=True,
+            )
+    finally:
+        server.stop()
+
+    assert cfg_path.read_text(encoding="utf-8") == orig_text
+    assert load_config(cfg_path)["sys_id"]["hardware_calibrated"] is False
+
+    # Launcher wrapper handles aborted calibration gracefully without crashing
+    with patch("launcher.sys_id.run_sys_id", side_effect=RuntimeError("sensor fault")):
+        ran = launcher.prompt_calibration_if_needed(cfg, "COM3", cfg_path, input_fn=lambda _: "y")
+    assert ran is False

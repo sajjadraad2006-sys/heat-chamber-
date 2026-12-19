@@ -127,11 +127,11 @@ class SerialPlantIO:
         self._try_open_sync()
 
     def _open_port(self) -> serial.SerialBase:
-        """Open the configured serial port or ``socket://`` URL."""
+        """Open the configured serial port or ``socket://`` URL non-blockingly."""
         return serial.serial_for_url(
             self._port,
             baudrate=self._baudrate,
-            timeout=self._read_timeout_s,
+            timeout=0.0,
             write_timeout=self._read_timeout_s,
         )
 
@@ -241,25 +241,22 @@ class SerialPlantIO:
         if ser is None or not ser.is_open:
             raise serial.SerialException("Port is not open")
 
-        waiting = ser.in_waiting
+        waiting = int(ser.in_waiting)
         if waiting <= 0:
             return
 
-        prev_timeout = getattr(ser, "timeout", self._read_timeout_s)
-        try:
-            if prev_timeout != 0.0:
-                ser.timeout = 0.0
-            while ser.in_waiting > 0:
-                chunk = ser.read(max(int(ser.in_waiting), _RX_READ_CHUNK_BYTES))
-                if not chunk:
-                    break
-                self._rx_buffer.extend(chunk)
-        finally:
-            if prev_timeout != 0.0 and ser.is_open:
-                try:
-                    ser.timeout = prev_timeout
-                except (serial.SerialException, OSError):
-                    pass
+        # Port is opened with timeout=0.0 so read() drains waiting bytes immediately
+        # without mutating ser.timeout (which invokes SetCommState() per tick on Windows).
+        while ser.in_waiting > 0:
+            to_read = (
+                max(int(ser.in_waiting), _RX_READ_CHUNK_BYTES)
+                if getattr(ser, "timeout", 0.0) == 0.0
+                else int(ser.in_waiting)
+            )
+            chunk = ser.read(to_read)
+            if not chunk:
+                break
+            self._rx_buffer.extend(chunk)
 
     @staticmethod
     def _parse_packet_line(text: str) -> tuple[float, int] | None:
@@ -335,7 +332,7 @@ class SerialPlantIO:
             if valid_packets:
                 newest_temp, newest_fresh, newest_raw = valid_packets[-1]
                 n_valid = len(valid_packets)
-                was_awaiting = self._awaiting_reconnect_packet
+                was_awaiting = self._awaiting_reconnect_packet or self._awaiting_first_packet
                 self._connected = True
                 self._awaiting_reconnect_packet = False
                 self._awaiting_first_packet = False
@@ -349,7 +346,7 @@ class SerialPlantIO:
                         missed = max(1, round(dt_rx / self._ts_s) - 1)
                         self._missed_packets += missed
                         score = 0.0
-                    elif dt_rx > _LATE_FACTOR * self._ts_s:
+                    elif per_pkt_dt > _LATE_FACTOR * self._ts_s:
                         self._late_packets += 1
                         score = 0.7
                     else:

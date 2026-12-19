@@ -640,17 +640,29 @@ def run_sys_id(
         plant_io = SerialPlantIO(config, port_override=port)
         try:
             sentinel = float(config["faults"]["disconnect_sentinel_c"])
+            min_valid_t = float(config["faults"]["min_valid_temp_c"])
+            max_valid_t = float(config["faults"]["max_valid_temp_c"])
             wait_deadline = _time.perf_counter() + max(
                 2.0, 5.0 * float(config["serial"]["link_loss_timeout_ms"]) / 1000.0
             )
+            pkt0 = plant_io.read_sensor()
             while _time.perf_counter() < wait_deadline:
                 pkt0 = plant_io.read_sensor()
-                if plant_io.get_sync_health().connected and pkt0.temp_c > sentinel:
+                if (
+                    plant_io.get_sync_health().connected
+                    and pkt0.temp_c > sentinel
+                    and min_valid_t <= pkt0.temp_c <= max_valid_t
+                ):
                     break
                 _time.sleep(ts_s)
             if not plant_io.get_sync_health().connected:
                 raise RuntimeError(
                     f"Serial SysID timed out waiting for MCU connection on '{port or config['serial']['port']}'"
+                )
+            if pkt0.temp_c <= sentinel or not (min_valid_t <= pkt0.temp_c <= max_valid_t):
+                raise RuntimeError(
+                    f"Serial SysID aborted: MCU on '{port or config['serial']['port']}' reported invalid/disconnected "
+                    f"sensor reading ({pkt0.temp_c:.2f} C). Check MAX6675 wiring (SCK/CS/SO/+5V/GND) and Type-K thermocouple."
                 )
             heat_steps = max(10, int(round(heat_dur / ts_s)))
             cool_steps = max(10, int(round(cool_dur / ts_s)))
@@ -716,6 +728,25 @@ def run_sys_id(
         train, val = _read_step_csv(Path(csv_path))
     else:
         raise ValueError(f"Unsupported sys_id mode: {mode}")
+
+    # Validate acquired temperature trajectories before fitting or mutating config.json
+    sentinel = float(config["faults"]["disconnect_sentinel_c"])
+    min_valid_t = float(config["faults"]["min_valid_temp_c"])
+    max_valid_t = float(config["faults"]["max_valid_temp_c"])
+    for phase_name, dataset in (("train", train), ("validation", val)):
+        y_vals = dataset["y_temp"]
+        valid_mask = (
+            np.isfinite(y_vals)
+            & (y_vals > sentinel)
+            & (y_vals >= min_valid_t)
+            & (y_vals <= max_valid_t)
+        )
+        valid_frac = float(np.mean(valid_mask)) if y_vals.size > 0 else 0.0
+        if valid_frac < 0.9:
+            raise RuntimeError(
+                f"SysID aborted: {phase_name} data contains too many invalid/disconnected sensor samples "
+                f"(valid={valid_frac * 100:.1f}%). config.json was NOT modified."
+            )
 
     # Isolate heating step segment for FOPDT fitting
     heat_mask = train["u_heater"] > 0.0
